@@ -91,8 +91,18 @@ export class CollisionWorld {
     c.maxZ = cz + halfD
   }
 
-  isBlocked(x: number, z: number, radius: number): boolean {
+  isBlocked(x: number, z: number, radius: number, skip?: Collider): boolean {
+    return this.isBlockedExcluding(x, z, radius, skip)
+  }
+
+  isBlockedExcluding(
+    x: number,
+    z: number,
+    radius: number,
+    skip?: Collider,
+  ): boolean {
     for (const c of this.colliders) {
+      if (skip && c === skip) continue
       if (overlaps(c, x, z, radius)) return true
     }
     return false
@@ -102,13 +112,23 @@ export class CollisionWorld {
    * Resolve a circular agent against all colliders.
    * Separates along the shallowest axis (boxes) or radially (circles).
    */
-  resolve(x: number, z: number, radius: number): { x: number; z: number } {
+  resolve(x: number, z: number, radius: number, skip?: Collider): { x: number; z: number } {
+    return this.resolveExcluding(x, z, radius, skip)
+  }
+
+  resolveExcluding(
+    x: number,
+    z: number,
+    radius: number,
+    skip?: Collider,
+  ): { x: number; z: number } {
     let px = x
     let pz = z
     // Multiple iterations for stacked overlaps
     for (let iter = 0; iter < 4; iter++) {
       let hit = false
       for (const c of this.colliders) {
+        if (skip && c === skip) continue
         if (c.kind === 'circle') {
           const dx = px - c.x
           const dz = pz - c.z
@@ -173,15 +193,25 @@ export class CollisionWorld {
     dx: number,
     dz: number,
     radius: number,
+    skip?: Collider,
   ): { x: number; z: number } {
-    const full = this.resolve(x + dx, z + dz, radius)
-    if (!this.isBlocked(full.x, full.z, radius * 0.98)) {
-      // resolve already pushed out; accept
+    return this.moveWithSlideExcluding(x, z, dx, dz, radius, skip)
+  }
+
+  moveWithSlideExcluding(
+    x: number,
+    z: number,
+    dx: number,
+    dz: number,
+    radius: number,
+    skip?: Collider,
+  ): { x: number; z: number } {
+    const full = this.resolveExcluding(x + dx, z + dz, radius, skip)
+    if (!this.isBlockedExcluding(full.x, full.z, radius * 0.98, skip)) {
       return full
     }
-    const onlyX = this.resolve(x + dx, z, radius)
-    const onlyZ = this.resolve(x, z + dz, radius)
-    // Prefer the axis that moved farther toward the intent
+    const onlyX = this.resolveExcluding(x + dx, z, radius, skip)
+    const onlyZ = this.resolveExcluding(x, z + dz, radius, skip)
     const scoreX = Math.abs(onlyX.x - x)
     const scoreZ = Math.abs(onlyZ.z - z)
     if (scoreX >= scoreZ) return onlyX

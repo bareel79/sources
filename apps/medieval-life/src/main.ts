@@ -1,6 +1,7 @@
 import './style.css'
 import * as THREE from 'three'
 import { buildTown, findCartRig } from './world/town'
+import { CartNavigator } from './world/cart'
 import { palette } from './world/materials'
 import { WalkControls } from './player/controls'
 import { Market } from './economy/market'
@@ -63,6 +64,10 @@ chickens.setCollision(town.collision)
 scene.add(chickens.group)
 
 const cartRig = findCartRig(town.root)
+const cartNav =
+  cartRig != null
+    ? new CartNavigator(cartRig, town.anchors.cartPath, town.collision, town.cartCollider)
+    : null
 const barrelMoved = { value: false }
 const heavyBarrel = town.root.getObjectByName('heavyBarrel')
 const heavyBarrelCollider = town.collision.colliders.find((c) => c.label === 'heavyBarrel')
@@ -130,16 +135,8 @@ function tick() {
     }
   }
 
-  // Keep cart collider in sync with the moving cart
-  if (cartRig) {
-    town.collision.setBox(
-      town.cartCollider,
-      cartRig.position.x + Math.sin(cartRig.rotation.y) * 0.6,
-      cartRig.position.z + Math.cos(cartRig.rotation.y) * 0.6,
-      2.5,
-      1.15,
-    )
-  }
+  // Cart follows a street loop around the fountain; never lerps through solids
+  cartNav?.update(dt)
 
   for (const agent of agents) {
     agent.update(dt, t, town.anchors, market, agents, eventLog, {

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { materials, mat, palette } from './materials'
 import { CollisionWorld, type BoxCollider } from './collision'
+import { buildCartPath, CART_HALF_D, CART_HALF_W, snapCartToStreet } from './cart'
 
 export type StallId = 'bakery' | 'blacksmith' | 'produce'
 
@@ -522,15 +523,41 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
     collision.addCircle(tx, tz, 0.55 * sc, 'tree')
   }
 
+  const cartPath = buildCartPath()
+  // Nudge any waypoint that somehow overlaps a solid (excluding the cart itself)
+  for (const p of cartPath) {
+    if (collision.isBlocked(p.x, p.z, 1.85)) {
+      const free = collision.resolve(p.x, p.z, 1.9)
+      p.x = free.x
+      p.z = free.z
+    }
+  }
+
   const cartGroup = new THREE.Group()
   cartGroup.name = 'cartRig'
   cartGroup.add(cart())
   const horseMesh = horse()
-  horseMesh.position.set(2.45, 0, 0)
+  // Horse ahead along local +Z so the rig faces the travel direction
+  horseMesh.position.set(0, 0, 2.45)
   cartGroup.add(horseMesh)
-  cartGroup.position.set(0, 0, -6)
+  // Temporary; snapped onto a free street waypoint below
+  cartGroup.position.copy(cartPath[0])
   root.add(cartGroup)
-  const cartCollider = collision.addBox(0, -6, 2.4, 1.1, 'cart')
+  const cartCollider = collision.addBox(
+    cartPath[0].x,
+    cartPath[0].z,
+    CART_HALF_W,
+    CART_HALF_D,
+    'cart',
+  )
+  const spawn = snapCartToStreet(collision, cartPath, cartCollider)
+  cartGroup.position.set(spawn.x, 0, spawn.z)
+  // Face the next waypoint on the loop
+  {
+    const next = cartPath[1] ?? cartPath[0]
+    cartGroup.rotation.y = Math.atan2(next.x - spawn.x, next.z - spawn.z)
+  }
+  collision.setBox(cartCollider, spawn.x, spawn.z, CART_HALF_W, CART_HALF_D)
 
   // Smoke
   const smokeMat = new THREE.MeshStandardMaterial({
@@ -571,15 +598,7 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
     },
     church: new THREE.Vector3(0, 0, -21),
     castle: new THREE.Vector3(2, 6.5, -58),
-    // Route around the fountain (never through the plaza center)
-    cartPath: [
-      new THREE.Vector3(0, 0, 11),
-      new THREE.Vector3(4.4, 0, 5),
-      new THREE.Vector3(4.4, 0, -4),
-      new THREE.Vector3(0, 0, -15),
-      new THREE.Vector3(-4.4, 0, -4),
-      new THREE.Vector3(-4.4, 0, 5),
-    ],
+    cartPath,
     barrel: new THREE.Vector3(3.8, 0, 3.4),
     chickenArea: new THREE.Vector3(3.8, 0, 9.2),
     restSpots: [

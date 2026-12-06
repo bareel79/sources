@@ -461,20 +461,10 @@ export class NpcAgent {
     void anchors
   }
 
-  private driveCart(dt: number, anchors: TownAnchors, cartRig: THREE.Object3D) {
-    const path = anchors.cartPath
-    const idx = Math.floor((performance.now() / 1000 / 4) % path.length)
-    const target = path[idx]
-    const next = path[(idx + 1) % path.length]
-    cartRig.position.lerp(target, 1 - Math.pow(0.05, dt))
-    const dir = next.clone().sub(cartRig.position)
-    if (dir.lengthSq() > 0.01) {
-      cartRig.rotation.y = Math.atan2(dir.x, dir.z)
-    }
-    this.mesh.position.lerp(
-      new THREE.Vector3(cartRig.position.x, 0, cartRig.position.z),
-      0.2,
-    )
+  private driveCart(_dt: number, _anchors: TownAnchors, cartRig: THREE.Object3D) {
+    // Cart motion is owned by CartNavigator in main; driver just rides along.
+    this.mesh.position.x = cartRig.position.x
+    this.mesh.position.z = cartRig.position.z
     this.mesh.position.y = 0
     this.mesh.rotation.y = cartRig.rotation.y
   }
