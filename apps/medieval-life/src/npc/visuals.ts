@@ -362,6 +362,14 @@ export function createNpcMesh(
 }
 
 export function animateWalk(mesh: THREE.Group, t: number, moving: boolean) {
+  // Hunyuan GLBs are static — light bob so they still feel alive
+  if (mesh.userData.hunyuan) {
+    const body = mesh.getObjectByName('hunyuan-body')
+    if (body) {
+      body.position.y = moving ? Math.abs(Math.sin(t * 8)) * 0.04 : 0
+    }
+    return
+  }
   const armL = mesh.userData.armL as THREE.Mesh | undefined
   const armR = mesh.userData.armR as THREE.Mesh | undefined
   const legL = mesh.userData.legL as THREE.Mesh | undefined
