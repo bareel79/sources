@@ -238,26 +238,76 @@ function halfTimberHouse(
     group.add(box(0.38, 0.38, 0.06, materials.glass, -w * 0.28, baseH * 0.55, doorZ + 0.04))
   }
 
-  // Upper windows with mullions + open shutters
+  // Upper windows with leaded panes + open shutters
   for (const wx of [-upperW * 0.3, 0, upperW * 0.3]) {
-    if (Math.abs(wx) < 0.15) continue // skip center over door
+    if (Math.abs(wx) < 0.15) continue
     const wy = baseH + upperH * 0.55
     const wz = upperD / 2 + jetty * 0.25 + 0.04
-    group.add(box(0.7, 0.75, 0.1, materials.timber, wx, wy, wz))
-    group.add(box(0.48, 0.52, 0.06, materials.glass, wx, wy, wz + 0.04))
-    group.add(box(0.035, 0.52, 0.04, materials.timber, wx, wy, wz + 0.07))
-    group.add(box(0.48, 0.035, 0.04, materials.timber, wx, wy, wz + 0.07))
-    // Open shutters at angle
+    group.add(box(0.72, 0.78, 0.1, materials.timber, wx, wy, wz))
+    group.add(box(0.5, 0.54, 0.06, materials.glass, wx, wy, wz + 0.04))
+    group.add(box(0.03, 0.54, 0.04, materials.timber, wx, wy, wz + 0.07))
+    group.add(box(0.5, 0.03, 0.04, materials.timber, wx, wy, wz + 0.07))
+    group.add(box(0.5, 0.02, 0.03, materials.timber, wx, wy + 0.14, wz + 0.07))
+    group.add(box(0.5, 0.02, 0.03, materials.timber, wx, wy - 0.14, wz + 0.07))
+    group.add(box(0.02, 0.54, 0.03, materials.timber, wx - 0.13, wy, wz + 0.07))
+    group.add(box(0.02, 0.54, 0.03, materials.timber, wx + 0.13, wy, wz + 0.07))
     const sL = box(0.24, 0.58, 0.05, materials.shutter, wx - 0.42, wy, wz + 0.05)
     sL.rotation.y = 0.55
     group.add(sL)
     const sR = box(0.24, 0.58, 0.05, materials.shutter, wx + 0.42, wy, wz + 0.05)
     sR.rotation.y = -0.55
     group.add(sR)
-    // Flower box
     group.add(box(0.55, 0.1, 0.18, materials.wood, wx, wy - 0.4, wz + 0.12))
-    group.add(box(0.12, 0.1, 0.08, mat(palette.moss, { rough: 1 }), wx - 0.12, wy - 0.32, wz + 0.14))
-    group.add(box(0.1, 0.08, 0.08, mat(palette.tunicRust, { rough: 0.9 }), wx + 0.1, wy - 0.32, wz + 0.14))
+    group.add(box(0.1, 0.09, 0.08, mat(palette.moss, { rough: 1 }), wx - 0.14, wy - 0.32, wz + 0.14))
+    group.add(box(0.09, 0.08, 0.08, mat(palette.tunicRust, { rough: 0.9 }), wx + 0.02, wy - 0.32, wz + 0.14))
+    group.add(box(0.08, 0.07, 0.07, mat(palette.tunicOlive, { rough: 0.95 }), wx + 0.16, wy - 0.31, wz + 0.14))
+  }
+
+  // Eave tile lips (visible overlapping courses)
+  const eaveZ = upperD / 2 + overhang * 0.55
+  for (let row = 0; row < 3; row++) {
+    const y = h + 0.35 - row * 0.07
+    const z = eaveZ + row * 0.05
+    for (let i = 0; i < 10; i++) {
+      const tx = -upperW * 0.45 + i * (upperW * 0.1)
+      group.add(box(0.22, 0.04, 0.14, materials.roof, tx, y, z))
+    }
+  }
+
+  // Wall lantern beside door
+  group.add(box(0.06, 0.35, 0.06, materials.iron, 0.72, 1.55, doorZ + 0.02))
+  group.add(box(0.18, 0.22, 0.18, materials.iron, 0.72, 1.72, doorZ + 0.08))
+  group.add(box(0.12, 0.14, 0.12, mat(0xffd080, { emissive: 0xffa040, emissiveIntensity: 0.55, rough: 0.4 }), 0.72, 1.72, doorZ + 0.08))
+
+  // Drainpipe
+  group.add(cylinder(0.04, 0.04, h + 0.4, materials.iron, -w * 0.48, (h + 0.4) / 2, d / 2 + 0.08, 6))
+  group.add(box(0.08, 0.06, 0.35, materials.iron, -w * 0.48, h + 0.35, d / 2 + 0.2))
+
+  // Door hinges + threshold stone
+  group.add(box(0.08, 0.12, 0.04, materials.iron, -0.42, 1.2, doorZ + 0.08))
+  group.add(box(0.08, 0.12, 0.04, materials.iron, -0.42, 0.55, doorZ + 0.08))
+  group.add(box(1.1, 0.1, 0.35, materials.stonePlain, 0, 0.05, doorZ + 0.18))
+
+  // Ivy / moss clumps on corners
+  const ivy = mat(palette.moss, { rough: 1 })
+  for (const [ix, iz] of [
+    [-w * 0.48, d * 0.45],
+    [w * 0.45, d * 0.4],
+    [-w * 0.4, -d * 0.42],
+  ] as const) {
+    for (let k = 0; k < 5; k++) {
+      const clump = new THREE.Mesh(new THREE.SphereGeometry(0.14 + (k % 3) * 0.03, 6, 5), ivy)
+      clump.position.set(ix + (k % 2) * 0.08, 0.5 + k * 0.35, iz)
+      clump.scale.set(1.1, 0.85, 0.7)
+      group.add(clump)
+    }
+  }
+
+  // Corner corbels under jetty
+  for (const cx of [-w * 0.4, w * 0.4]) {
+    for (const cz of [-d * 0.35, d * 0.35]) {
+      group.add(box(0.18, 0.22, 0.18, materials.timber, cx, baseH + 0.05, cz))
+    }
   }
 
   return group
@@ -361,36 +411,45 @@ function marketStall(x: number, z: number, yaw = 0) {
 
 function fountain() {
   const group = new THREE.Group()
-  // Stepped stone rim with block detail
   group.add(cylinder(2.65, 2.8, 0.22, materials.stone, 0, 0.11, 0, 24))
   group.add(cylinder(2.4, 2.5, 0.35, materials.stoneDark, 0, 0.35, 0, 24))
   group.add(cylinder(2.15, 2.2, 0.2, materials.stonePlain, 0, 0.58, 0, 24))
   group.add(cylinder(1.95, 2.0, 0.18, materials.stone, 0, 0.72, 0, 20))
-  // Rim coping blocks
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2
     group.add(
-      box(0.35, 0.12, 0.28, materials.stonePlain, Math.cos(a) * 2.35, 0.78, Math.sin(a) * 2.35),
+      box(0.32, 0.14, 0.26, materials.stonePlain, Math.cos(a) * 2.35, 0.78, Math.sin(a) * 2.35),
     )
+    // Moss on rim
+    if (i % 3 === 0) {
+      group.add(
+        box(0.12, 0.06, 0.1, materials.ivy, Math.cos(a) * 2.2, 0.86, Math.sin(a) * 2.2),
+      )
+    }
   }
-  const water = cylinder(1.75, 1.75, 0.14, materials.water, 0, 0.82, 0, 28)
-  group.add(water)
-  // Carved center column
+  group.add(cylinder(1.75, 1.75, 0.14, materials.water, 0, 0.82, 0, 28))
   group.add(cylinder(0.35, 0.4, 1.4, materials.stone, 0, 1.4, 0, 14))
   for (const y of [1.0, 1.35, 1.7]) {
     group.add(cylinder(0.42, 0.42, 0.08, materials.stoneDark, 0, y, 0, 12))
+  }
+  // Carved fluting rings
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2
+    group.add(
+      box(0.06, 0.9, 0.06, materials.stoneDark, Math.cos(a) * 0.38, 1.35, Math.sin(a) * 0.38),
+    )
   }
   group.add(cylinder(0.8, 0.85, 0.16, materials.stoneDark, 0, 1.6, 0, 16))
   group.add(cylinder(0.58, 0.58, 0.08, materials.water, 0, 1.7, 0, 16))
   group.add(cylinder(0.22, 0.26, 0.75, materials.stonePlain, 0, 2.1, 0, 10))
   group.add(cylinder(0.45, 0.48, 0.12, materials.stoneDark, 0, 2.48, 0, 12))
   group.add(cylinder(0.3, 0.3, 0.06, materials.water, 0, 2.56, 0, 12))
-  // Spouts
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2
-    group.add(
-      box(0.08, 0.08, 0.25, materials.stonePlain, Math.cos(a) * 0.35, 1.55, Math.sin(a) * 0.35),
-    )
+    const sx = Math.cos(a) * 0.35
+    const sz = Math.sin(a) * 0.35
+    group.add(box(0.08, 0.08, 0.28, materials.stonePlain, sx, 1.55, sz))
+    group.add(cylinder(0.03, 0.03, 0.2, materials.iron, sx * 1.4, 1.45, sz * 1.4, 5))
   }
   return group
 }
@@ -398,40 +457,72 @@ function fountain() {
 function church() {
   const group = new THREE.Group()
   group.add(box(6.5, 5.2, 11, materials.stone, 0, 2.6, 0))
-  // Buttress hints
+  // String course + base plinth
+  group.add(box(6.8, 0.2, 11.3, materials.stoneDark, 0, 0.15, 0))
+  group.add(box(6.7, 0.15, 11.2, materials.stonePlain, 0, 3.4, 0))
   for (const x of [-3.5, 3.5]) {
     group.add(box(0.7, 4.2, 1.2, materials.stoneDark, x, 2.1, 3.5))
     group.add(box(0.7, 4.2, 1.2, materials.stoneDark, x, 2.1, -3.5))
+    group.add(box(0.9, 0.35, 1.4, materials.stonePlain, x, 4.3, 3.5))
   }
   const roofL = box(4.2, 0.22, 11.4, materials.roof, -1.7, 5.85, 0)
   roofL.rotation.z = 0.48
   const roofR = box(4.2, 0.22, 11.4, materials.roof, 1.7, 5.85, 0)
   roofR.rotation.z = -0.48
   group.add(roofL, roofR)
-  // Tower + spire
+  // Ridge crest
+  group.add(box(0.18, 0.25, 11.2, materials.timber, 0, 6.55, 0))
   group.add(box(2.6, 8.5, 2.6, materials.stoneDark, 0, 4.25, -4.5))
   group.add(box(2.9, 0.35, 2.9, materials.stone, 0, 8.5, -4.5))
+  // Bell openings
+  for (const ox of [-0.55, 0.55]) {
+    group.add(box(0.45, 0.9, 0.15, materials.glass, ox, 7.2, -3.15))
+    group.add(box(0.55, 1.05, 0.12, materials.timber, ox, 7.2, -3.12))
+  }
   const spire = new THREE.Mesh(new THREE.ConeGeometry(1.7, 3.6, 4), materials.roof)
   spire.position.set(0, 10.4, -4.5)
   spire.rotation.y = Math.PI / 4
   spire.castShadow = true
   group.add(spire)
-  // Portal
-  group.add(box(1.8, 0.25, 0.2, materials.timber, 0, 2.55, 5.55))
-  group.add(box(1.6, 2.5, 0.15, materials.wood, 0, 1.25, 5.56))
-  const glass = mat(0x5a6a7a, { rough: 0.35 })
-  group.add(box(1.1, 2.0, 0.1, glass, -2.1, 3.3, 5.52))
-  group.add(box(1.1, 2.0, 0.1, glass, 2.1, 3.3, 5.52))
+  group.add(box(0.08, 0.9, 0.08, materials.iron, 0, 12.4, -4.5))
+  // Portal with nested arches
+  group.add(box(2.4, 0.2, 0.25, materials.stonePlain, 0, 2.7, 5.55))
+  group.add(box(2.1, 0.18, 0.22, materials.timber, 0, 2.58, 5.58))
+  group.add(box(1.8, 0.25, 0.2, materials.timber, 0, 2.45, 5.6))
+  group.add(box(1.6, 2.5, 0.15, materials.wood, 0, 1.25, 5.62))
+  for (const dy of [0.6, 1.2, 1.8]) {
+    group.add(box(1.5, 0.04, 0.03, materials.iron, 0, dy, 5.72))
+  }
+  group.add(box(0.08, 0.08, 0.05, materials.iron, 0.35, 1.25, 5.74))
+  // Lancet windows with mullions
+  for (const wx of [-2.1, 2.1]) {
+    group.add(box(1.25, 2.2, 0.12, materials.timber, wx, 3.3, 5.52))
+    group.add(box(1.0, 1.9, 0.08, materials.glass, wx, 3.3, 5.56))
+    group.add(box(0.04, 1.9, 0.04, materials.timber, wx, 3.3, 5.6))
+    group.add(box(1.0, 0.04, 0.04, materials.timber, wx, 3.3, 5.6))
+    group.add(box(1.0, 0.04, 0.04, materials.timber, wx, 3.7, 5.6))
+    group.add(box(1.0, 0.04, 0.04, materials.timber, wx, 2.9, 5.6))
+  }
+  // Side aisle windows
+  for (const z of [-2, 0, 2]) {
+    group.add(box(0.12, 1.6, 0.9, materials.timber, 3.3, 3.0, z))
+    group.add(box(0.08, 1.35, 0.7, materials.glass, 3.34, 3.0, z))
+  }
   return group
 }
 
 function castle() {
   const group = new THREE.Group()
   group.add(box(11, 6.5, 9, materials.stoneDark, 0, 3.25, 0))
-  // Curtain battlements
+  group.add(box(11.4, 0.35, 9.4, materials.stonePlain, 0, 0.2, 0))
   for (let i = -5; i <= 5; i += 2) {
     group.add(box(1.2, 0.9, 0.7, materials.stone, i, 7.0, 4.6))
     group.add(box(1.2, 0.9, 0.7, materials.stone, i, 7.0, -4.6))
+    group.add(box(0.35, 0.55, 0.55, materials.stoneDark, i, 7.55, 4.6))
+  }
+  for (let i = -3.5; i <= 3.5; i += 2) {
+    group.add(box(0.7, 0.9, 1.2, materials.stone, 5.6, 7.0, i))
+    group.add(box(0.7, 0.9, 1.2, materials.stone, -5.6, 7.0, i))
   }
   const towers: [number, number][] = [
     [-5.5, -4.5],
@@ -441,16 +532,31 @@ function castle() {
   ]
   for (const [tx, tz] of towers) {
     group.add(cylinder(1.55, 1.65, 9.5, materials.stone, tx, 4.75, tz, 12))
+    for (const y of [2.5, 5.0, 7.5]) {
+      group.add(cylinder(1.72, 1.72, 0.18, materials.stoneDark, tx, y, tz, 12))
+    }
+    // Arrow slits
+    group.add(box(0.18, 0.7, 0.12, materials.iron, tx + (tx > 0 ? 1.55 : -1.55), 4.2, tz))
+    group.add(box(0.12, 0.7, 0.18, materials.iron, tx, 5.8, tz + (tz > 0 ? 1.55 : -1.55)))
     const cone = new THREE.Mesh(new THREE.ConeGeometry(1.9, 2.4, 8), materials.roof)
     cone.position.set(tx, 10.6, tz)
     cone.castShadow = true
     group.add(cone)
   }
   group.add(box(4.2, 8.5, 4.2, materials.stone, 0, 7.5, 0))
+  for (let i = -1.5; i <= 1.5; i += 1.5) {
+    group.add(box(0.9, 0.7, 0.5, materials.stoneDark, i, 12.0, 2.15))
+  }
   const keepRoof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 2.8, 4), materials.roof)
   keepRoof.position.set(0, 12.8, 0)
   keepRoof.rotation.y = Math.PI / 4
   group.add(keepRoof)
+  // Gate
+  group.add(box(2.8, 3.4, 0.4, materials.timber, 0, 1.7, 4.7))
+  group.add(box(2.4, 2.9, 0.2, materials.wood, 0, 1.55, 4.85))
+  for (const gx of [-0.7, 0.7]) {
+    group.add(box(0.08, 2.8, 0.08, materials.iron, gx, 1.55, 4.98))
+  }
   return group
 }
 
