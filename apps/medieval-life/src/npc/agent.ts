@@ -7,7 +7,7 @@ import {
   SOLUTION_RECIPES,
   type ProblemKind,
 } from './memory'
-import { animateWalk, createNpcMesh, type Occupation } from './visuals'
+import { animateWalk, createNpcMesh, type NpcStyle, type Occupation } from './visuals'
 
 const NPC_RADIUS = 0.38
 
@@ -16,6 +16,7 @@ export interface AgentConfig {
   name: string
   occupation: Occupation
   position: THREE.Vector3
+  style?: NpcStyle
 }
 
 export interface LifeEvent {
@@ -66,7 +67,8 @@ export class NpcAgent {
     this.id = cfg.id
     this.name = cfg.name
     this.occupation = cfg.occupation
-    this.mesh = createNpcMesh(cfg.occupation, cfg.id.length)
+    const style = cfg.style ?? (cfg.id.length % 2 === 0 ? 'feminine' : 'masculine')
+    this.mesh = createNpcMesh(cfg.occupation, cfg.id.length + cfg.name.length, style)
     this.mesh.position.copy(cfg.position)
     this.mesh.position.y = 0
     this.speed = 1.4 + Math.random() * 0.6
@@ -568,36 +570,53 @@ export function createTownsfolk(
   anchors: TownAnchors,
 ): NpcAgent[] {
   const configs: AgentConfig[] = [
-    { id: 'baker-1', name: 'Marta', occupation: 'baker', position: anchors.bakery.clone() },
-    { id: 'smith-1', name: 'Jonas', occupation: 'blacksmith', position: anchors.blacksmith.clone() },
+    {
+      id: 'baker-1',
+      name: 'Marta',
+      occupation: 'baker',
+      style: 'feminine',
+      position: anchors.bakery.clone(),
+    },
+    {
+      id: 'smith-1',
+      name: 'Jonas',
+      occupation: 'blacksmith',
+      style: 'masculine',
+      position: anchors.blacksmith.clone(),
+    },
     {
       id: 'merchant-1',
       name: 'Elise',
       occupation: 'merchant',
+      style: 'feminine',
       position: anchors.stalls.produce.clone(),
     },
     {
       id: 'driver-1',
       name: 'Hugo',
       occupation: 'cart_driver',
+      style: 'masculine',
       position: anchors.cartPath[0].clone(),
     },
     {
       id: 'town-1',
       name: 'Claire',
       occupation: 'townsfolk',
+      style: 'feminine',
       position: new THREE.Vector3(-2, 0, 5),
     },
     {
       id: 'town-2',
       name: 'Pierre',
       occupation: 'townsfolk',
+      style: 'masculine',
       position: new THREE.Vector3(2.5, 0, 4),
     },
     {
       id: 'town-3',
       name: 'Anne',
       occupation: 'townsfolk',
+      style: 'feminine',
       position: new THREE.Vector3(1, 0, 7),
     },
   ]

@@ -19,25 +19,25 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFSoftShadowMap
 renderer.outputColorSpace = THREE.SRGBColorSpace
 renderer.toneMapping = THREE.ACESFilmicToneMapping
-renderer.toneMappingExposure = 1.12
+renderer.toneMappingExposure = 1.18
 app.appendChild(renderer.domElement)
 
 const scene = new THREE.Scene()
 scene.background = new THREE.Color(palette.sky)
-scene.fog = new THREE.Fog(palette.fog, 38, 105)
+scene.fog = new THREE.FogExp2(palette.fog, 0.018)
 
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 200)
 
-// Soft overcast + warm key light (reference golden-hour / cloudy blend)
-const hemi = new THREE.HemisphereLight(0xe8eef4, 0x5a6a48, 0.7)
+// Golden-hour key from the left (matches reference), warm bounce from stone/plaster
+const hemi = new THREE.HemisphereLight(0xf2e6d0, 0x5a6a48, 0.55)
 scene.add(hemi)
 
-const sun = new THREE.DirectionalLight(0xffe0b0, 1.35)
-sun.position.set(-22, 32, 18)
+const sun = new THREE.DirectionalLight(palette.sun, 1.55)
+sun.position.set(-28, 26, 14)
 sun.castShadow = true
 sun.shadow.mapSize.set(2048, 2048)
-sun.shadow.bias = -0.00025
-sun.shadow.normalBias = 0.04
+sun.shadow.bias = -0.0002
+sun.shadow.normalBias = 0.035
 sun.shadow.camera.near = 2
 sun.shadow.camera.far = 130
 sun.shadow.camera.left = -45
@@ -46,13 +46,13 @@ sun.shadow.camera.top = 45
 sun.shadow.camera.bottom = -45
 scene.add(sun)
 
-const fill = new THREE.DirectionalLight(0xb0c0d0, 0.4)
-fill.position.set(18, 14, -12)
+const fill = new THREE.DirectionalLight(0xc8d0d8, 0.28)
+fill.position.set(20, 12, -14)
 scene.add(fill)
 
-const rim = new THREE.DirectionalLight(0xd8e4f0, 0.22)
-rim.position.set(5, 8, 25)
-scene.add(rim)
+const bounce = new THREE.DirectionalLight(0xe8d4b0, 0.25)
+bounce.position.set(8, 4, 18)
+scene.add(bounce)
 
 const town = buildTown(scene)
 const market = new Market()
