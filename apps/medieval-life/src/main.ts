@@ -2,7 +2,6 @@ import './style.css'
 import * as THREE from 'three'
 import { buildTown, findCartRig } from './world/town'
 import { CartNavigator } from './world/cart'
-import { palette } from './world/materials'
 import { WalkControls } from './player/controls'
 import { Market } from './economy/market'
 import { createTownsfolk, type LifeEvent } from './npc/agent'
@@ -23,17 +22,17 @@ renderer.toneMappingExposure = 1.18
 app.appendChild(renderer.domElement)
 
 const scene = new THREE.Scene()
-scene.background = new THREE.Color(palette.sky)
-scene.fog = new THREE.FogExp2(palette.fog, 0.018)
+scene.background = new THREE.Color(0xd4c8b0)
+scene.fog = new THREE.Fog(0xcfc2a8, 42, 115)
 
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 200)
 
 // Golden-hour key from the left (matches reference), warm bounce from stone/plaster
-const hemi = new THREE.HemisphereLight(0xf2e6d0, 0x5a6a48, 0.55)
+const hemi = new THREE.HemisphereLight(0xffe8c8, 0x5a6a48, 0.5)
 scene.add(hemi)
 
-const sun = new THREE.DirectionalLight(palette.sun, 1.55)
-sun.position.set(-28, 26, 14)
+const sun = new THREE.DirectionalLight(0xffc878, 1.75)
+sun.position.set(-30, 22, 12)
 sun.castShadow = true
 sun.shadow.mapSize.set(2048, 2048)
 sun.shadow.bias = -0.0002
