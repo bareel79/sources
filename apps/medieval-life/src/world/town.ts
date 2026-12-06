@@ -72,41 +72,61 @@ function addTimberFace(
   baseH: number,
 ) {
   const beam = materials.timber
-  const t = 0.16
+  const t = 0.15
   const upperH = h - baseH
   const y0 = baseH
-  // Corner + mid verticals
-  for (const x of [-w / 2 + 0.12, -w / 4, 0, w / 4, w / 2 - 0.12]) {
+  const xs = [-w / 2 + 0.1, -w / 3, -w / 6, 0, w / 6, w / 3, w / 2 - 0.1]
+  for (const x of xs) {
     house.add(box(t, upperH, t, beam, x, y0 + upperH / 2, zFace))
   }
-  // Horizontals (sill, mid, plate)
-  house.add(box(w - 0.04, t, t, beam, 0, y0 + 0.1, zFace))
-  house.add(box(w - 0.04, t, t, beam, 0, y0 + upperH * 0.48, zFace))
-  house.add(box(w - 0.04, t, t, beam, 0, h - 0.1, zFace))
-  // Cross braces (Fachwerk X)
-  const brace = box(t * 0.9, upperH * 0.45, t * 0.9, beam, -w / 5, y0 + upperH * 0.3, zFace + 0.01)
-  brace.rotation.z = 0.55
-  house.add(brace)
-  const brace2 = box(t * 0.9, upperH * 0.45, t * 0.9, beam, w / 5, y0 + upperH * 0.3, zFace + 0.01)
-  brace2.rotation.z = -0.55
-  house.add(brace2)
-  const brace3 = box(t * 0.85, upperH * 0.38, t * 0.85, beam, -w / 5, y0 + upperH * 0.72, zFace + 0.01)
-  brace3.rotation.z = -0.5
-  house.add(brace3)
-  const brace4 = box(t * 0.85, upperH * 0.38, t * 0.85, beam, w / 5, y0 + upperH * 0.72, zFace + 0.01)
-  brace4.rotation.z = 0.5
-  house.add(brace4)
+  // Dense horizontal rails
+  for (const fy of [0.08, 0.28, 0.48, 0.68, 0.9]) {
+    house.add(box(w - 0.04, t * 0.85, t, beam, 0, y0 + upperH * fy, zFace))
+  }
+  // Cross braces in each bay
+  const bays = [-w / 3, 0, w / 3]
+  for (const bx of bays) {
+    const b1 = box(t * 0.75, upperH * 0.32, t * 0.75, beam, bx - 0.12, y0 + upperH * 0.28, zFace + 0.01)
+    b1.rotation.z = 0.55
+    house.add(b1)
+    const b2 = box(t * 0.75, upperH * 0.32, t * 0.75, beam, bx + 0.12, y0 + upperH * 0.28, zFace + 0.01)
+    b2.rotation.z = -0.55
+    house.add(b2)
+    const b3 = box(t * 0.7, upperH * 0.28, t * 0.7, beam, bx - 0.1, y0 + upperH * 0.72, zFace + 0.01)
+    b3.rotation.z = -0.5
+    house.add(b3)
+    const b4 = box(t * 0.7, upperH * 0.28, t * 0.7, beam, bx + 0.1, y0 + upperH * 0.72, zFace + 0.01)
+    b4.rotation.z = 0.5
+    house.add(b4)
+  }
 }
 
 function addTimberSide(house: THREE.Group, d: number, h: number, xFace: number, baseH: number) {
   const beam = materials.timber
-  const t = 0.14
+  const t = 0.13
   const upperH = h - baseH
-  house.add(box(t, upperH, t, beam, xFace, baseH + upperH / 2, -d / 2 + 0.12))
-  house.add(box(t, upperH, t, beam, xFace, baseH + upperH / 2, 0))
-  house.add(box(t, upperH, t, beam, xFace, baseH + upperH / 2, d / 2 - 0.12))
-  house.add(box(t, t, d - 0.04, beam, xFace, baseH + upperH * 0.48, 0))
-  house.add(box(t, t, d - 0.04, beam, xFace, h - 0.1, 0))
+  for (const z of [-d / 2 + 0.1, -d / 4, 0, d / 4, d / 2 - 0.1]) {
+    house.add(box(t, upperH, t, beam, xFace, baseH + upperH / 2, z))
+  }
+  for (const fy of [0.1, 0.48, 0.9]) {
+    house.add(box(t, t, d - 0.04, beam, xFace, baseH + upperH * fy, 0))
+  }
+}
+
+function addStoneCourses(group: THREE.Group, w: number, baseH: number, d: number) {
+  // Extra protruding stone courses for readable masonry
+  const courseH = 0.22
+  const n = Math.max(3, Math.floor(baseH / courseH))
+  for (let i = 0; i < n; i++) {
+    const y = courseH * (i + 0.5)
+    const inset = i % 2 === 0 ? 0.04 : 0.0
+    group.add(
+      box(w + 0.12 - inset, courseH * 0.85, 0.08, materials.stoneDark, 0, y, d / 2 + 0.06),
+    )
+    group.add(
+      box(w + 0.12 - inset, courseH * 0.85, 0.08, materials.stonePlain, 0, y, -d / 2 - 0.06),
+    )
+  }
 }
 
 function halfTimberHouse(
@@ -116,83 +136,128 @@ function halfTimberHouse(
   options: { stoneBase?: boolean } = {},
 ) {
   const group = new THREE.Group()
-  const baseH = options.stoneBase ? Math.max(1.55, h * 0.36) : 0
+  const baseH = options.stoneBase ? Math.max(1.65, h * 0.38) : 0
   const upperH = h - baseH
-  // Slight overhang of the timber story (reference jetty)
-  const jetty = 0.18
+  const jetty = 0.22
   const upperW = w + jetty * 2
   const upperD = d + jetty
 
   if (baseH > 0) {
-    group.add(box(w + 0.1, baseH, d + 0.1, materials.stone, 0, baseH / 2, 0))
-    // Warm stone course / ledge under jetty
-    group.add(box(w + 0.28, 0.16, d + 0.28, materials.stoneDark, 0, baseH + 0.02, 0))
-    // Arched door recess hint
-    group.add(box(1.15, 0.2, 0.12, materials.stonePlain, 0, baseH * 0.92, d / 2 + 0.08))
+    group.add(box(w + 0.12, baseH, d + 0.12, materials.stone, 0, baseH / 2, 0))
+    addStoneCourses(group, w, baseH, d)
+    group.add(box(w + 0.32, 0.18, d + 0.32, materials.stoneDark, 0, baseH + 0.02, 0))
+    // Quoins
+    for (const qx of [-w / 2, w / 2]) {
+      for (const qz of [-d / 2, d / 2]) {
+        group.add(box(0.22, baseH, 0.22, materials.stonePlain, qx, baseH / 2, qz))
+      }
+    }
+    // Door arch stones
+    group.add(box(1.3, 0.22, 0.14, materials.stonePlain, 0, baseH * 0.95, d / 2 + 0.1))
   }
 
   group.add(
     box(upperW, upperH, upperD, materials.plaster, 0, baseH + upperH / 2, jetty * 0.25),
   )
+  // Jetty underside beams
+  for (const jx of [-w / 3, 0, w / 3]) {
+    group.add(box(0.12, 0.1, jetty + 0.15, materials.timber, jx, baseH - 0.02, d / 2 + jetty * 0.35))
+  }
+
   addTimberFace(group, upperW, h, upperD / 2 + jetty * 0.25 + 0.02, baseH)
   addTimberFace(group, upperW, h, -upperD / 2 + jetty * 0.25 - 0.02, baseH)
   addTimberSide(group, upperD, h, upperW / 2 + 0.02, baseH)
   addTimberSide(group, upperD, h, -upperW / 2 - 0.02, baseH)
 
-  // Steep slate gabled roof
+  // Layered slate roof (multiple overlapping slabs)
   const roofGroup = new THREE.Group()
-  const overhang = 0.45
-  const left = box(upperW * 0.6, 0.14, upperD + overhang * 2, materials.roof, -upperW * 0.25, 0, 0)
-  left.rotation.z = 0.58
-  const right = box(upperW * 0.6, 0.14, upperD + overhang * 2, materials.roof, upperW * 0.25, 0, 0)
-  right.rotation.z = -0.58
-  roofGroup.add(left, right)
-  roofGroup.add(box(0.18, 0.18, upperD + overhang * 2, materials.timber, 0, 0.62, 0))
-  roofGroup.position.y = h + 0.42
+  const overhang = 0.5
+  for (let layer = 0; layer < 3; layer++) {
+    const left = box(
+      upperW * (0.58 - layer * 0.02),
+      0.1,
+      upperD + overhang * 2 - layer * 0.1,
+      materials.roof,
+      -upperW * 0.24,
+      layer * 0.08,
+      0,
+    )
+    left.rotation.z = 0.58
+    const right = box(
+      upperW * (0.58 - layer * 0.02),
+      0.1,
+      upperD + overhang * 2 - layer * 0.1,
+      materials.roof,
+      upperW * 0.24,
+      layer * 0.08,
+      0,
+    )
+    right.rotation.z = -0.58
+    roofGroup.add(left, right)
+  }
+  roofGroup.add(box(0.2, 0.2, upperD + overhang * 2, materials.timber, 0, 0.7, 0))
+  // Eave boards
+  roofGroup.add(box(upperW + 0.3, 0.08, 0.1, materials.timber, 0, 0.05, upperD / 2 + overhang * 0.6))
+  roofGroup.add(box(upperW + 0.3, 0.08, 0.1, materials.timber, 0, 0.05, -upperD / 2 - overhang * 0.6))
+  roofGroup.position.y = h + 0.45
   group.add(roofGroup)
 
-  // Solid gable ends (readable triangle, not thin cone)
   for (const zSign of [1, -1]) {
-    const gable = new THREE.Mesh(
-      new THREE.ConeGeometry(upperW * 0.55, 1.7, 3),
-      materials.plaster,
-    )
-    gable.position.set(0, h + 0.7, zSign * (upperD / 2 + jetty * 0.25) + (zSign > 0 ? 0.02 : -0.02))
+    const gz = zSign * (upperD / 2 + jetty * 0.25) + (zSign > 0 ? 0.02 : -0.02)
+    const gable = new THREE.Mesh(new THREE.ConeGeometry(upperW * 0.55, 1.85, 3), materials.plaster)
+    gable.position.set(0, h + 0.75, gz)
     gable.rotation.y = Math.PI / 2
-    gable.scale.set(1, 1, 0.22)
+    gable.scale.set(1, 1, 0.25)
     gable.castShadow = true
     group.add(gable)
-    // Timber gable outline
-    group.add(
-      box(0.12, 1.5, 0.12, materials.timber, -upperW * 0.22, h + 0.85, gable.position.z + zSign * 0.04),
-    )
-    group.add(
-      box(0.12, 1.5, 0.12, materials.timber, upperW * 0.22, h + 0.85, gable.position.z + zSign * 0.04),
-    )
+    group.add(box(0.12, 1.6, 0.12, materials.timber, -upperW * 0.24, h + 0.9, gz + zSign * 0.04))
+    group.add(box(0.12, 1.6, 0.12, materials.timber, upperW * 0.24, h + 0.9, gz + zSign * 0.04))
+    group.add(box(0.12, 1.2, 0.12, materials.timber, 0, h + 1.1, gz + zSign * 0.04))
   }
 
-  // Chimney
-  group.add(box(0.55, 1.45, 0.55, materials.stoneDark, upperW * 0.28, h + 1.2, -upperD * 0.1))
-  group.add(box(0.68, 0.16, 0.68, materials.stonePlain, upperW * 0.28, h + 1.92, -upperD * 0.1))
+  // Chimney with pots
+  group.add(box(0.55, 1.55, 0.55, materials.stoneDark, upperW * 0.28, h + 1.25, -upperD * 0.1))
+  group.add(box(0.7, 0.14, 0.7, materials.stonePlain, upperW * 0.28, h + 2.0, -upperD * 0.1))
+  group.add(cylinder(0.08, 0.1, 0.25, materials.stoneDark, upperW * 0.28 - 0.12, h + 2.2, -upperD * 0.1, 8))
+  group.add(cylinder(0.08, 0.1, 0.25, materials.stoneDark, upperW * 0.28 + 0.12, h + 2.2, -upperD * 0.1, 8))
 
-  // Door with deep timber frame
+  // Door with planks + iron straps
   const doorZ = d / 2 + 0.06
-  group.add(box(0.95, 0.14, 0.12, materials.timber, 0, 1.62, doorZ))
-  group.add(box(0.14, 1.62, 0.12, materials.timber, -0.48, 0.82, doorZ))
-  group.add(box(0.14, 1.62, 0.12, materials.timber, 0.48, 0.82, doorZ))
-  group.add(box(0.78, 1.5, 0.08, materials.wood, 0, 0.78, doorZ + 0.02))
+  group.add(box(1.0, 0.14, 0.12, materials.timber, 0, 1.68, doorZ))
+  group.add(box(0.14, 1.7, 0.12, materials.timber, -0.5, 0.85, doorZ))
+  group.add(box(0.14, 1.7, 0.12, materials.timber, 0.5, 0.85, doorZ))
+  group.add(box(0.82, 1.58, 0.08, materials.wood, 0, 0.8, doorZ + 0.02))
+  for (const dy of [0.4, 0.8, 1.2]) {
+    group.add(box(0.78, 0.04, 0.02, materials.iron, 0, dy, doorZ + 0.07))
+  }
+  group.add(box(0.06, 0.06, 0.04, materials.iron, 0.28, 0.85, doorZ + 0.08))
 
-  // Windows with shutters
-  for (const wx of [-upperW * 0.28, upperW * 0.28]) {
+  // Ground-floor window in stone
+  if (baseH > 1.2) {
+    group.add(box(0.55, 0.55, 0.1, materials.timber, -w * 0.28, baseH * 0.55, doorZ))
+    group.add(box(0.38, 0.38, 0.06, materials.glass, -w * 0.28, baseH * 0.55, doorZ + 0.04))
+  }
+
+  // Upper windows with mullions + open shutters
+  for (const wx of [-upperW * 0.3, 0, upperW * 0.3]) {
+    if (Math.abs(wx) < 0.15) continue // skip center over door
     const wy = baseH + upperH * 0.55
     const wz = upperD / 2 + jetty * 0.25 + 0.04
-    group.add(box(0.72, 0.72, 0.1, materials.timber, wx, wy, wz))
-    group.add(box(0.5, 0.5, 0.06, materials.glass, wx, wy, wz + 0.04))
-    group.add(box(0.04, 0.5, 0.04, materials.timber, wx, wy, wz + 0.06))
-    group.add(box(0.5, 0.04, 0.04, materials.timber, wx, wy, wz + 0.06))
-    // Shutters
-    group.add(box(0.22, 0.55, 0.05, materials.shutter, wx - 0.38, wy, wz + 0.02))
-    group.add(box(0.22, 0.55, 0.05, materials.shutter, wx + 0.38, wy, wz + 0.02))
+    group.add(box(0.7, 0.75, 0.1, materials.timber, wx, wy, wz))
+    group.add(box(0.48, 0.52, 0.06, materials.glass, wx, wy, wz + 0.04))
+    group.add(box(0.035, 0.52, 0.04, materials.timber, wx, wy, wz + 0.07))
+    group.add(box(0.48, 0.035, 0.04, materials.timber, wx, wy, wz + 0.07))
+    // Open shutters at angle
+    const sL = box(0.24, 0.58, 0.05, materials.shutter, wx - 0.42, wy, wz + 0.05)
+    sL.rotation.y = 0.55
+    group.add(sL)
+    const sR = box(0.24, 0.58, 0.05, materials.shutter, wx + 0.42, wy, wz + 0.05)
+    sR.rotation.y = -0.55
+    group.add(sR)
+    // Flower box
+    group.add(box(0.55, 0.1, 0.18, materials.wood, wx, wy - 0.4, wz + 0.12))
+    group.add(box(0.12, 0.1, 0.08, mat(palette.moss, { rough: 1 }), wx - 0.12, wy - 0.32, wz + 0.14))
+    group.add(box(0.1, 0.08, 0.08, mat(palette.tunicRust, { rough: 0.9 }), wx + 0.1, wy - 0.32, wz + 0.14))
   }
 
   return group
@@ -200,26 +265,35 @@ function halfTimberHouse(
 
 function hangingSign(kind: 'bread' | 'anvil') {
   const group = new THREE.Group()
-  // Bracket
-  group.add(box(0.1, 0.1, 1.35, materials.iron, 0, 0, 0.55))
-  group.add(box(0.1, 0.45, 0.1, materials.iron, 0, -0.15, 1.2))
-  // Board
-  const board = box(0.95, 0.7, 0.1, materials.wood, 0, -0.55, 1.2)
-  group.add(board)
-  group.add(box(1.0, 0.08, 0.12, materials.timber, 0, -0.22, 1.2))
-  group.add(box(1.0, 0.08, 0.12, materials.timber, 0, -0.88, 1.2))
+  // Wrought bracket with scroll
+  group.add(box(0.08, 0.08, 1.45, materials.iron, 0, 0, 0.6))
+  group.add(box(0.08, 0.5, 0.08, materials.iron, 0, -0.18, 1.25))
+  group.add(cylinder(0.06, 0.06, 0.08, materials.iron, 0, 0, 0.05, 8))
+  // Chain links
+  group.add(cylinder(0.03, 0.03, 0.2, materials.iron, -0.15, -0.25, 1.25, 6))
+  group.add(cylinder(0.03, 0.03, 0.2, materials.iron, 0.15, -0.25, 1.25, 6))
+  // Board with frame
+  group.add(box(1.05, 0.78, 0.1, materials.wood, 0, -0.55, 1.25))
+  group.add(box(1.12, 0.08, 0.12, materials.timber, 0, -0.18, 1.25))
+  group.add(box(1.12, 0.08, 0.12, materials.timber, 0, -0.92, 1.25))
+  group.add(box(0.08, 0.78, 0.12, materials.timber, -0.52, -0.55, 1.25))
+  group.add(box(0.08, 0.78, 0.12, materials.timber, 0.52, -0.55, 1.25))
 
   if (kind === 'bread') {
-    const loaf = cylinder(0.14, 0.16, 0.42, materials.bread, 0, -0.55, 1.28, 10)
+    const loaf = cylinder(0.15, 0.17, 0.45, materials.bread, 0, -0.52, 1.34, 10)
     loaf.rotation.z = Math.PI / 2
     group.add(loaf)
-    const crust = cylinder(0.1, 0.11, 0.2, mat(0xa87840, { rough: 0.9 }), 0, -0.55, 1.3, 8)
+    const crust = cylinder(0.1, 0.11, 0.22, mat(0xa87840, { rough: 0.9 }), 0, -0.52, 1.36, 8)
     crust.rotation.z = Math.PI / 2
     group.add(crust)
+    // Score marks
+    group.add(box(0.02, 0.08, 0.02, mat(0x8a6030, { rough: 0.9 }), -0.08, -0.52, 1.42))
+    group.add(box(0.02, 0.08, 0.02, mat(0x8a6030, { rough: 0.9 }), 0.08, -0.52, 1.42))
   } else {
-    group.add(box(0.42, 0.14, 0.22, materials.iron, 0, -0.48, 1.28))
-    group.add(box(0.14, 0.32, 0.14, materials.iron, 0, -0.66, 1.28))
-    group.add(box(0.28, 0.08, 0.16, materials.iron, 0, -0.78, 1.28))
+    group.add(box(0.48, 0.14, 0.24, materials.iron, 0, -0.45, 1.34))
+    group.add(box(0.14, 0.36, 0.14, materials.iron, 0, -0.65, 1.34))
+    group.add(box(0.32, 0.08, 0.18, materials.iron, 0, -0.8, 1.34))
+    group.add(box(0.08, 0.2, 0.08, materials.woodPlain, 0.22, -0.55, 1.34))
   }
   return group
 }
@@ -229,31 +303,57 @@ function marketStall(x: number, z: number, yaw = 0) {
   group.position.set(x, 0, z)
   group.rotation.y = yaw
 
-  // Counter
-  group.add(box(2.7, 0.14, 1.4, materials.wood, 0, 0.92, 0))
-  group.add(box(2.55, 0.58, 1.25, materials.woodPlain, 0, 0.55, 0))
-  for (const lx of [-1.2, 1.2]) {
-    for (const lz of [-0.52, 0.52]) {
-      group.add(box(0.12, 0.92, 0.12, materials.timber, lx, 0.46, lz))
+  group.add(box(2.8, 0.14, 1.45, materials.wood, 0, 0.92, 0))
+  group.add(box(2.65, 0.6, 1.3, materials.woodPlain, 0, 0.55, 0))
+  // Plank lines on counter
+  for (const px of [-0.8, -0.25, 0.25, 0.8]) {
+    group.add(box(0.03, 0.02, 1.35, materials.timber, px, 1.0, 0))
+  }
+  for (const lx of [-1.25, 1.25]) {
+    for (const lz of [-0.55, 0.55]) {
+      group.add(box(0.12, 0.95, 0.12, materials.timber, lx, 0.48, lz))
     }
   }
-  // Canvas awning (beige, reference market stalls)
-  group.add(box(0.1, 1.6, 0.1, materials.timber, -1.25, 1.7, -0.55))
-  group.add(box(0.1, 1.6, 0.1, materials.timber, 1.25, 1.7, -0.55))
-  group.add(box(0.1, 1.15, 0.1, materials.timber, -1.25, 1.48, 0.55))
-  group.add(box(0.1, 1.15, 0.1, materials.timber, 1.25, 1.48, 0.55))
-  group.add(box(2.65, 0.08, 0.08, materials.timber, 0, 2.42, -0.55))
-  const awning = box(2.9, 0.05, 1.85, materials.awning, 0, 2.28, 0.05)
-  awning.rotation.x = -0.3
-  group.add(awning)
-  group.add(box(2.9, 0.4, 0.04, materials.awningShade, 0, 1.9, 0.82))
+  // Cross braces under counter
+  group.add(box(2.4, 0.06, 0.06, materials.timber, 0, 0.35, 0))
 
-  // Produce / bread baskets
-  const goods = [palette.bread, palette.tunicOlive, palette.tunicRust, 0xd4b060]
-  for (let i = 0; i < 4; i++) {
-    const bx = -1.0 + i * 0.68
-    group.add(cylinder(0.2, 0.17, 0.22, materials.woodPlain, bx, 1.1, 0.12, 8))
-    group.add(cylinder(0.16, 0.14, 0.12, mat(goods[i], { rough: 0.9 }), bx, 1.22, 0.12, 8))
+  // Canvas awning with seams + ties
+  group.add(box(0.1, 1.65, 0.1, materials.timber, -1.3, 1.72, -0.55))
+  group.add(box(0.1, 1.65, 0.1, materials.timber, 1.3, 1.72, -0.55))
+  group.add(box(0.1, 1.2, 0.1, materials.timber, -1.3, 1.5, 0.55))
+  group.add(box(0.1, 1.2, 0.1, materials.timber, 1.3, 1.5, 0.55))
+  group.add(box(2.75, 0.08, 0.08, materials.timber, 0, 2.48, -0.55))
+  const awning = box(3.0, 0.05, 1.95, materials.awning, 0, 2.32, 0.05)
+  awning.rotation.x = -0.28
+  group.add(awning)
+  // Seam strips
+  for (const sx of [-0.75, 0, 0.75]) {
+    const seam = box(0.04, 0.02, 1.8, materials.awningShade, sx, 2.34, 0.05)
+    seam.rotation.x = -0.28
+    group.add(seam)
+  }
+  group.add(box(3.0, 0.45, 0.04, materials.awningShade, 0, 1.92, 0.85))
+  // Rope ties
+  group.add(cylinder(0.02, 0.02, 0.35, materials.woodPlain, -1.3, 2.1, 0.6, 5))
+  group.add(cylinder(0.02, 0.02, 0.35, materials.woodPlain, 1.3, 2.1, 0.6, 5))
+
+  // Dense goods: baskets, loaves, veg piles, crates
+  const goods = [palette.bread, palette.tunicOlive, palette.tunicRust, 0xd4b060, 0x8a6a3a]
+  for (let i = 0; i < 5; i++) {
+    const bx = -1.15 + i * 0.55
+    group.add(cylinder(0.18, 0.15, 0.2, materials.woodPlain, bx, 1.1, 0.15, 8))
+    group.add(cylinder(0.14, 0.12, 0.1, mat(goods[i], { rough: 0.9 }), bx, 1.22, 0.15, 8))
+  }
+  // Crate of produce
+  group.add(box(0.45, 0.28, 0.35, materials.wood, -0.9, 1.15, -0.25))
+  group.add(box(0.12, 0.1, 0.12, mat(palette.tunicRust, { rough: 0.9 }), -0.95, 1.32, -0.25))
+  group.add(box(0.1, 0.1, 0.1, mat(palette.tunicOlive, { rough: 0.9 }), -0.82, 1.32, -0.2))
+  // Bread board
+  group.add(box(0.55, 0.05, 0.3, materials.woodPlain, 0.7, 1.05, -0.2))
+  for (let i = 0; i < 3; i++) {
+    const loaf = cylinder(0.07, 0.08, 0.2, materials.bread, 0.55 + i * 0.12, 1.14, -0.2, 8)
+    loaf.rotation.z = Math.PI / 2
+    group.add(loaf)
   }
 
   return group
@@ -261,19 +361,37 @@ function marketStall(x: number, z: number, yaw = 0) {
 
 function fountain() {
   const group = new THREE.Group()
-  // Outer basin steps
-  group.add(cylinder(2.55, 2.7, 0.28, materials.stone, 0, 0.14, 0, 20))
-  group.add(cylinder(2.25, 2.35, 0.4, materials.stoneDark, 0, 0.42, 0, 20))
-  group.add(cylinder(1.95, 2.0, 0.22, materials.stonePlain, 0, 0.68, 0, 20))
-  const water = cylinder(1.75, 1.75, 0.14, materials.water, 0, 0.78, 0, 28)
+  // Stepped stone rim with block detail
+  group.add(cylinder(2.65, 2.8, 0.22, materials.stone, 0, 0.11, 0, 24))
+  group.add(cylinder(2.4, 2.5, 0.35, materials.stoneDark, 0, 0.35, 0, 24))
+  group.add(cylinder(2.15, 2.2, 0.2, materials.stonePlain, 0, 0.58, 0, 24))
+  group.add(cylinder(1.95, 2.0, 0.18, materials.stone, 0, 0.72, 0, 20))
+  // Rim coping blocks
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2
+    group.add(
+      box(0.35, 0.12, 0.28, materials.stonePlain, Math.cos(a) * 2.35, 0.78, Math.sin(a) * 2.35),
+    )
+  }
+  const water = cylinder(1.75, 1.75, 0.14, materials.water, 0, 0.82, 0, 28)
   group.add(water)
-  // Center column + bowls
-  group.add(cylinder(0.32, 0.38, 1.35, materials.stone, 0, 1.35, 0, 12))
-  group.add(cylinder(0.75, 0.8, 0.18, materials.stoneDark, 0, 1.55, 0, 14))
-  group.add(cylinder(0.55, 0.55, 0.08, materials.water, 0, 1.66, 0, 16))
-  group.add(cylinder(0.22, 0.25, 0.7, materials.stonePlain, 0, 2.05, 0, 10))
-  group.add(cylinder(0.4, 0.42, 0.12, materials.stoneDark, 0, 2.4, 0, 12))
-  group.add(cylinder(0.28, 0.28, 0.06, materials.water, 0, 2.48, 0, 12))
+  // Carved center column
+  group.add(cylinder(0.35, 0.4, 1.4, materials.stone, 0, 1.4, 0, 14))
+  for (const y of [1.0, 1.35, 1.7]) {
+    group.add(cylinder(0.42, 0.42, 0.08, materials.stoneDark, 0, y, 0, 12))
+  }
+  group.add(cylinder(0.8, 0.85, 0.16, materials.stoneDark, 0, 1.6, 0, 16))
+  group.add(cylinder(0.58, 0.58, 0.08, materials.water, 0, 1.7, 0, 16))
+  group.add(cylinder(0.22, 0.26, 0.75, materials.stonePlain, 0, 2.1, 0, 10))
+  group.add(cylinder(0.45, 0.48, 0.12, materials.stoneDark, 0, 2.48, 0, 12))
+  group.add(cylinder(0.3, 0.3, 0.06, materials.water, 0, 2.56, 0, 12))
+  // Spouts
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2
+    group.add(
+      box(0.08, 0.08, 0.25, materials.stonePlain, Math.cos(a) * 0.35, 1.55, Math.sin(a) * 0.35),
+    )
+  }
   return group
 }
 
@@ -401,14 +519,28 @@ function tree(x: number, z: number, scale = 1) {
 function laundry(x: number, z: number) {
   const group = new THREE.Group()
   group.position.set(x, 0, z)
-  group.add(box(0.08, 2.3, 0.08, materials.timber, -1.25, 1.15, 0))
-  group.add(box(0.08, 2.3, 0.08, materials.timber, 1.25, 1.15, 0))
-  group.add(box(2.6, 0.04, 0.04, materials.iron, 0, 2.1, 0))
-  const sheet = box(0.95, 1.05, 0.04, mat(0xe8e0d4, { rough: 0.95 }), -0.45, 1.45, 0)
+  group.add(box(0.1, 2.4, 0.1, materials.timber, -1.3, 1.2, 0))
+  group.add(box(0.1, 2.4, 0.1, materials.timber, 1.3, 1.2, 0))
+  group.add(box(2.7, 0.05, 0.05, materials.iron, 0, 2.15, 0))
+  const sheet = box(0.95, 1.1, 0.04, mat(0xe8e0d4, { rough: 0.95 }), -0.55, 1.5, 0)
   sheet.rotation.x = 0.1
   group.add(sheet)
-  group.add(box(0.75, 0.85, 0.04, mat(0x8a6a4a, { rough: 0.95 }), 0.55, 1.55, 0))
+  const sheet2 = box(0.7, 0.9, 0.04, mat(0x8a6a4a, { rough: 0.95 }), 0.35, 1.55, 0)
+  sheet2.rotation.x = -0.06
+  group.add(sheet2)
+  group.add(box(0.55, 0.7, 0.04, mat(palette.tunicGreen, { rough: 0.95 }), 0.95, 1.6, 0))
+  group.add(box(0.04, 0.08, 0.04, materials.woodPlain, -0.5, 2.1, 0))
+  group.add(box(0.04, 0.08, 0.04, materials.woodPlain, 0.4, 2.1, 0))
   return group
+}
+
+function crateStack(x: number, z: number) {
+  const g = new THREE.Group()
+  g.position.set(x, 0, z)
+  g.add(box(0.55, 0.35, 0.45, materials.wood, 0, 0.18, 0))
+  g.add(box(0.45, 0.3, 0.4, materials.woodPlain, 0.05, 0.48, 0.02))
+  g.add(box(0.35, 0.25, 0.3, materials.timber, -0.05, 0.72, -0.02))
+  return g
 }
 
 /**
@@ -530,6 +662,12 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
   collision.addCircle(3.8, 2.2, 0.5, 'heavyBarrel')
 
   root.add(laundry(-11.5, -2))
+  root.add(crateStack(-6.8, 5.2))
+  root.add(crateStack(6.5, 4.8))
+  root.add(crateStack(-4.8, -2.5))
+  // Baskets by doorsteps
+  root.add(cylinder(0.25, 0.2, 0.3, materials.woodPlain, -5.8, 0.2, 5.2, 8))
+  root.add(cylinder(0.22, 0.18, 0.28, materials.wood, 5.9, 0.18, 5.0, 8))
   const trees: [number, number, number][] = [
     [-16, 8, 1.15],
     [15, 10, 0.95],
