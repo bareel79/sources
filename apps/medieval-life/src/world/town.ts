@@ -328,18 +328,19 @@ function barrel(x: number, y: number, z: number) {
 
 function cart() {
   const group = new THREE.Group()
-  group.add(box(2.3, 0.75, 1.3, materials.wood, 0, 0.9, 0))
-  group.add(box(2.35, 0.12, 1.35, materials.timber, 0, 1.3, 0))
-  for (const wx of [-0.75, 0.75]) {
-    for (const wz of [-0.72, 0.72]) {
+  // Body oriented so local +Z is forward (matches CartNavigator facing)
+  group.add(box(1.3, 0.75, 2.3, materials.wood, 0, 0.9, 0))
+  group.add(box(1.35, 0.12, 2.35, materials.timber, 0, 1.3, 0))
+  for (const wx of [-0.72, 0.72]) {
+    for (const wz of [-0.75, 0.75]) {
       const wheel = cylinder(0.48, 0.48, 0.14, materials.timber, wx, 0.48, wz, 14)
       wheel.rotation.z = Math.PI / 2
       group.add(wheel)
       group.add(cylinder(0.08, 0.08, 0.2, materials.iron, wx, 0.48, wz, 8))
     }
   }
-  group.add(box(1.7, 0.09, 0.09, materials.wood, 1.7, 0.75, 0.28))
-  group.add(box(1.7, 0.09, 0.09, materials.wood, 1.7, 0.75, -0.28))
+  group.add(box(0.09, 0.09, 1.7, materials.wood, 0.28, 0.75, 1.7))
+  group.add(box(0.09, 0.09, 1.7, materials.wood, -0.28, 0.75, 1.7))
   return group
 }
 
