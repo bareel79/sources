@@ -1,0 +1,190 @@
+:root {
+  --ink: #1a1814;
+  --parchment: #e8dcc4;
+  --timber: #5c4030;
+  --moss: #3d4a32;
+  --stone: #8a8680;
+  --gold: #c4a35a;
+  font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  color: var(--parchment);
+  background: #0c0b09;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+#hud .panel {
+  pointer-events: none;
+  background: linear-gradient(160deg, rgba(26, 24, 20, 0.72), rgba(26, 24, 20, 0.45));
+  border: 1px solid rgba(196, 163, 90, 0.35);
+  backdrop-filter: blur(6px);
+  padding: 0.75rem 1rem;
+  max-width: 22rem;
+}
+
+#hud .brand {
+  position: absolute;
+  top: 1.25rem;
+  left: 1.25rem;
+}
+
+#hud .brand h1 {
+  font-size: 1.35rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--parchment);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+}
+
+#hud .brand p {
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+  color: rgba(232, 220, 196, 0.78);
+  line-height: 1.35;
+}
+
+#hud .hint {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+  font-size: 0.9rem;
+  color: rgba(232, 220, 196, 0.9);
+  background: rgba(12, 11, 9, 0.55);
+  border: 1px solid rgba(196, 163, 90, 0.3);
+  padding: 0.55rem 1rem;
+  white-space: nowrap;
+}
+
+#hud .hint kbd {
+  display: inline-block;
+  padding: 0.1rem 0.4rem;
+  margin: 0 0.1rem;
+  border: 1px solid rgba(196, 163, 90, 0.45);
+  border-radius: 3px;
+  font-family: ui-monospace, monospace;
+  font-size: 0.78rem;
+  background: rgba(92, 64, 48, 0.4);
+}
+
+#hud .economy {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.25rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  min-width: 11rem;
+}
+
+#hud .economy h2 {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+  margin-bottom: 0.4rem;
+}
+
+#hud .economy .row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: rgba(232, 220, 196, 0.88);
+}
+
+#hud .log {
+  position: absolute;
+  bottom: 4.5rem;
+  left: 1.25rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  max-width: 26rem;
+  color: rgba(232, 220, 196, 0.85);
+}
+
+#hud .log .entry {
+  opacity: 0.95;
+  margin-top: 0.2rem;
+}
+
+#hud .log .entry.learn {
+  color: #d4e0b8;
+}
+
+#overlay-start {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(ellipse at 50% 30%, rgba(90, 70, 40, 0.35), transparent 55%),
+    linear-gradient(180deg, #1a2218 0%, #0c0b09 100%);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#overlay-start .card {
+  text-align: center;
+  max-width: 28rem;
+  padding: 2rem 2.25rem;
+  border: 1px solid rgba(196, 163, 90, 0.4);
+  background: rgba(26, 24, 20, 0.75);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+
+#overlay-start h1 {
+  font-size: 2rem;
+  letter-spacing: 0.06em;
+  color: var(--parchment);
+  margin-bottom: 0.5rem;
+}
+
+#overlay-start p {
+  color: rgba(232, 220, 196, 0.8);
+  line-height: 1.5;
+  margin-bottom: 1.25rem;
+  font-size: 0.95rem;
+}
+
+#overlay-start .cta {
+  display: inline-block;
+  padding: 0.65rem 1.4rem;
+  border: 1px solid var(--gold);
+  color: var(--parchment);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.8rem;
+  background: rgba(92, 64, 48, 0.45);
+}
+
+#overlay-start.hidden {
+  display: none;
+}
