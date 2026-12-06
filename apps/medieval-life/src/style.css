@@ -119,6 +119,67 @@ canvas {
   color: rgba(232, 220, 196, 0.88);
 }
 
+#hud .learning {
+  position: absolute;
+  top: 9.5rem;
+  right: 1.25rem;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  min-width: 14rem;
+  max-width: 18rem;
+}
+
+#hud .learning h2 {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+  margin-bottom: 0.4rem;
+}
+
+#hud .learning .learn-empty {
+  color: rgba(232, 220, 196, 0.55);
+  font-style: italic;
+}
+
+#hud .learning .learn-row {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.1rem 0.55rem;
+  margin-top: 0.35rem;
+  padding-top: 0.3rem;
+  border-top: 1px solid rgba(196, 163, 90, 0.18);
+}
+
+#hud .learning .who {
+  grid-column: 1;
+  color: #e8dcc4;
+  font-weight: 600;
+}
+
+#hud .learning .what {
+  grid-column: 2;
+  color: rgba(232, 220, 196, 0.88);
+}
+
+#hud .learning .tag {
+  grid-column: 1 / -1;
+  font-size: 0.7rem;
+  color: #b8c89a;
+}
+
+#hud .learning .tag-discovery {
+  color: #d4e0b8;
+}
+
+#hud .learning .tag-watch {
+  color: #c5d4e8;
+}
+
+#hud .learning .tag-help {
+  color: #e0c8a8;
+}
+
 #hud .log {
   position: absolute;
   bottom: 4.5rem;

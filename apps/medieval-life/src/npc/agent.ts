@@ -3,6 +3,7 @@ import type { Market } from '../economy/market'
 import type { TownAnchors } from '../world/town'
 import type { CollisionWorld } from '../world/collision'
 import {
+  LearningLedger,
   MemoryBank,
   SOLUTION_RECIPES,
   type ProblemKind,
@@ -17,6 +18,8 @@ export interface AgentConfig {
   occupation: Occupation
   position: THREE.Vector3
   style?: NpcStyle
+  /** Optional drive overrides to stage concrete town problems. */
+  drives?: Partial<Drives>
 }
 
 export interface LifeEvent {
@@ -25,20 +28,25 @@ export interface LifeEvent {
   kind: 'action' | 'learn' | 'help' | 'economy'
 }
 
-interface Drives {
+export interface Drives {
   hunger: number
+  thirst: number
   fatigue: number
   sociability: number
   workNeed: number
 }
 
-type Phase = 'idle' | 'move' | 'act' | 'talk' | 'cooperate'
+type Phase = 'idle' | 'move' | 'act' | 'talk' | 'cooperate' | 'watch'
 
 interface Intent {
   problem: ProblemKind
   target: THREE.Vector3
   stepIndex: number
   cooperatingWith?: NpcAgent
+  /** True when attempting a problem without prior memory (trial & error). */
+  discovering?: boolean
+  /** Watching this peer perform a known solution. */
+  watching?: NpcAgent
 }
 
 export class NpcAgent {
@@ -47,12 +55,7 @@ export class NpcAgent {
   readonly occupation: Occupation
   readonly mesh: THREE.Group
   readonly memory = new MemoryBank()
-  readonly drives: Drives = {
-    hunger: 0.2 + Math.random() * 0.3,
-    fatigue: Math.random() * 0.2,
-    sociability: 0.3 + Math.random() * 0.4,
-    workNeed: 0.4 + Math.random() * 0.4,
-  }
+  readonly drives: Drives
 
   private intent: Intent | null = null
   private phase: Phase = 'idle'
@@ -62,6 +65,7 @@ export class NpcAgent {
   private stuckTimer = 0
   private readonly speed: number
   private collision: CollisionWorld | null = null
+  private ledger: LearningLedger | null = null
 
   constructor(cfg: AgentConfig) {
     this.id = cfg.id
@@ -72,36 +76,51 @@ export class NpcAgent {
     this.mesh.position.copy(cfg.position)
     this.mesh.position.y = 0
     this.speed = 1.4 + Math.random() * 0.6
+    this.drives = {
+      hunger: 0.25 + Math.random() * 0.25,
+      thirst: 0.2 + Math.random() * 0.2,
+      fatigue: Math.random() * 0.2,
+      sociability: 0.3 + Math.random() * 0.35,
+      workNeed: 0.35 + Math.random() * 0.35,
+      ...cfg.drives,
+    }
 
-    // Seed occupational knowledge
+    // Seed occupational knowledge only (durable métier skills)
     if (occupationKnows(cfg.occupation, 'restock_bread')) {
-      this.memory.remember({
-        problem: 'restock_bread',
-        ...SOLUTION_RECIPES.restock_bread,
-        learnedAt: 0,
-        successCount: 2,
-      })
+      this.seedKnow('restock_bread')
     }
     if (occupationKnows(cfg.occupation, 'tend_forge')) {
-      this.memory.remember({
-        problem: 'tend_forge',
-        ...SOLUTION_RECIPES.tend_forge,
-        learnedAt: 0,
-        successCount: 2,
-      })
+      this.seedKnow('tend_forge')
     }
     if (occupationKnows(cfg.occupation, 'drive_cart')) {
-      this.memory.remember({
-        problem: 'drive_cart',
-        ...SOLUTION_RECIPES.drive_cart,
-        learnedAt: 0,
-        successCount: 2,
-      })
+      this.seedKnow('drive_cart')
     }
+  }
+
+  private seedKnow(problem: ProblemKind) {
+    this.memory.remember({
+      problem,
+      ...SOLUTION_RECIPES[problem],
+      learnedAt: 0,
+      successCount: 2,
+      origin: 'seed',
+    })
   }
 
   get position() {
     return this.mesh.position
+  }
+
+  get currentProblem(): ProblemKind | null {
+    return this.intent?.problem ?? null
+  }
+
+  get isPerforming(): boolean {
+    return (
+      this.phase === 'act' ||
+      this.phase === 'cooperate' ||
+      (this.phase === 'move' && this.intent != null && !this.intent.discovering && !this.intent.watching)
+    )
   }
 
   setCollision(world: CollisionWorld) {
@@ -109,6 +128,10 @@ export class NpcAgent {
     const fixed = world.resolve(this.mesh.position.x, this.mesh.position.z, NPC_RADIUS)
     this.mesh.position.x = fixed.x
     this.mesh.position.z = fixed.z
+  }
+
+  setLedger(ledger: LearningLedger) {
+    this.ledger = ledger
   }
 
   update(
@@ -128,30 +151,97 @@ export class NpcAgent {
     this.tickDrives(dt)
     this.thinkCooldown -= dt
 
+    // Opportunistic watching: if a peer is solving something we don't know, go learn
     if (!this.intent && this.thinkCooldown <= 0) {
-      this.selectAction(anchors, market, peers, extras, time, log)
-      this.thinkCooldown = 0.6 + Math.random() * 0.8
+      const watched = this.tryStartWatching(peers, time, log)
+      if (!watched) {
+        this.selectAction(anchors, market, peers, extras, time, log)
+      }
+      this.thinkCooldown = 0.45 + Math.random() * 0.55
     }
 
     if (this.intent) {
       this.pursue(dt, time, anchors, market, peers, log, extras)
     } else {
-      // Gentle wander near plaza
       this.wander(dt, anchors.plaza, 3)
     }
 
-    const moving = this.phase === 'move' || this.phase === 'idle'
     animateWalk(this.mesh, time + this.walkSeed, this.phase === 'move')
-    if (!moving && this.phase === 'talk') {
-      animateWalk(this.mesh, time, false)
-    }
   }
 
   private tickDrives(dt: number) {
-    this.drives.hunger = Math.min(1, this.drives.hunger + dt * 0.012)
-    this.drives.fatigue = Math.min(1, this.drives.fatigue + dt * 0.008)
+    this.drives.hunger = Math.min(1, this.drives.hunger + dt * 0.014)
+    this.drives.thirst = Math.min(1, this.drives.thirst + dt * 0.018)
+    this.drives.fatigue = Math.min(1, this.drives.fatigue + dt * 0.01)
     this.drives.sociability = Math.min(1, this.drives.sociability + dt * 0.01)
-    this.drives.workNeed = Math.min(1, this.drives.workNeed + dt * 0.015)
+    this.drives.workNeed = Math.min(1, this.drives.workNeed + dt * 0.016)
+  }
+
+  private noteLearn(
+    problem: ProblemKind,
+    origin: 'discovery' | 'watch' | 'help',
+    time: number,
+    log: (e: Omit<LifeEvent, 'time'>) => void,
+    teacher?: { id: string; name: string },
+  ) {
+    const label = SOLUTION_RECIPES[problem].label
+    const via = teacher ? ` (via ${teacher.name})` : ''
+    const verb =
+      origin === 'discovery' ? 'découvre' : origin === 'watch' ? 'imite et retient' : 'apprend en aidant'
+    log({
+      kind: origin === 'help' ? 'help' : 'learn',
+      text: `${this.name} ${verb} : ${label}${via}`,
+    })
+    this.ledger?.record({
+      time,
+      learnerId: this.id,
+      learnerName: this.name,
+      problem,
+      label,
+      origin,
+      teacherId: teacher?.id,
+      teacherName: teacher?.name,
+    })
+  }
+
+  private tryStartWatching(
+    peers: NpcAgent[],
+    time: number,
+    log: (e: Omit<LifeEvent, 'time'>) => void,
+  ): boolean {
+    // Only auto-watch shared town problems (not other people's métiers)
+    const watchable: ProblemKind[] = [
+      'fetch_water',
+      'feed_chickens',
+      'move_barrel',
+      'rest',
+      'empty_stall',
+      'browse_market',
+    ]
+    for (const peer of peers) {
+      if (peer.id === this.id || !peer.intent) continue
+      const problem = peer.intent.problem
+      if (!watchable.includes(problem)) continue
+      if (this.memory.knows(problem)) continue
+      if (peer.phase !== 'act' && peer.phase !== 'cooperate' && peer.phase !== 'move') continue
+      if (peer.intent.discovering) continue
+      if (peer.position.distanceTo(this.position) > 10) continue
+      this.intent = {
+        problem,
+        target: peer.position.clone(),
+        stepIndex: 0,
+        watching: peer,
+      }
+      this.phase = 'watch'
+      this.actTimer = 3.2
+      log({
+        kind: 'learn',
+        text: `${this.name} observe ${peer.name} (${SOLUTION_RECIPES[problem].label})…`,
+      })
+      void time
+      return true
+    }
+    return false
   }
 
   private selectAction(
@@ -162,21 +252,72 @@ export class NpcAgent {
     time: number,
     log: (e: Omit<LifeEvent, 'time'>) => void,
   ) {
-    // Perceive problems ranked by drives + world state
     const candidates: { problem: ProblemKind; score: number; target: THREE.Vector3 }[] = []
+
+    // --- Concrete town problems (high priority when present) ---
+
+    // Empty bakery stall
+    if (market.stalls.bakery.amount <= 0) {
+      if (this.occupation === 'baker') {
+        candidates.push({
+          problem: 'restock_bread',
+          score: 1.4,
+          target: anchors.bakery.clone(),
+        })
+      } else if (this.drives.hunger > 0.45) {
+        candidates.push({
+          problem: 'empty_stall',
+          score: 0.95 + this.drives.hunger * 0.3,
+          target: anchors.stalls.bakery.clone(),
+        })
+      }
+    }
+
+    // Thirst → fountain (high for staged thirsty townsfolk)
+    if (this.drives.thirst > 0.5) {
+      candidates.push({
+        problem: 'fetch_water',
+        score: this.drives.thirst * 1.45,
+        target: anchors.fountain.clone(),
+      })
+    }
+
+    // Hungry chickens (anyone can notice; work-oriented NPCs prefer it)
+    if (extras.chickenHunger > 0.55) {
+      candidates.push({
+        problem: 'feed_chickens',
+        score: 0.7 + extras.chickenHunger * 0.35 + this.drives.workNeed * 0.35,
+        target: anchors.chickenArea.clone(),
+      })
+    }
+
+    // Heavy barrel still in the way
+    if (!extras.barrelMoved.value) {
+      candidates.push({
+        problem: 'move_barrel',
+        score: 0.95 + this.drives.workNeed * 0.45,
+        target: anchors.barrel.clone(),
+      })
+    }
+
+    // Tired baker (or anyone exhausted)
+    if (this.drives.fatigue > 0.6) {
+      const spot = anchors.restSpots[Math.floor(Math.random() * anchors.restSpots.length)]
+      candidates.push({
+        problem: 'rest',
+        score: this.drives.fatigue * 1.15 + (this.occupation === 'baker' ? 0.25 : 0),
+        target: spot.clone(),
+      })
+    }
 
     if (this.drives.hunger > 0.55) {
       candidates.push({
         problem: 'browse_market',
-        score: this.drives.hunger * 1.2,
+        score: this.drives.hunger * 1.1,
         target: anchors.stalls.bakery.clone(),
       })
     }
-    if (this.drives.fatigue > 0.65) {
-      const spot = anchors.restSpots[Math.floor(Math.random() * anchors.restSpots.length)]
-      candidates.push({ problem: 'rest', score: this.drives.fatigue, target: spot.clone() })
-    }
-    if (this.drives.sociability > 0.6) {
+    if (this.drives.sociability > 0.65) {
       const other = nearestPeer(this, peers, 12)
       if (other) {
         candidates.push({
@@ -190,7 +331,7 @@ export class NpcAgent {
     if (this.occupation === 'baker' && (market.isLow('bakery') || this.drives.workNeed > 0.45)) {
       candidates.push({
         problem: 'restock_bread',
-        score: 0.9 + this.drives.workNeed,
+        score: 0.95 + this.drives.workNeed,
         target: anchors.bakery.clone(),
       })
     }
@@ -217,30 +358,6 @@ export class NpcAgent {
       })
     }
 
-    // Shared problems anyone can notice
-    if (extras.chickenHunger > 0.6 && Math.random() < 0.4) {
-      candidates.push({
-        problem: 'feed_chickens',
-        score: 0.75,
-        target: anchors.chickenArea.clone(),
-      })
-    }
-    if (!extras.barrelMoved.value && this.drives.workNeed > 0.5 && Math.random() < 0.25) {
-      candidates.push({
-        problem: 'move_barrel',
-        score: 0.7,
-        target: anchors.barrel.clone(),
-      })
-    }
-    if (this.drives.hunger < 0.3 && Math.random() < 0.15) {
-      candidates.push({
-        problem: 'fetch_water',
-        score: 0.5,
-        target: anchors.fountain.clone(),
-      })
-    }
-
-    // Default flânerie
     if (candidates.length === 0) {
       const stalls = Object.values(anchors.stalls)
       const t = stalls[Math.floor(Math.random() * stalls.length)]
@@ -249,35 +366,50 @@ export class NpcAgent {
 
     candidates.sort((a, b) => b.score - a.score)
     const best = candidates[0]
+    const knows = this.memory.knows(best.problem)
 
-    // Imitation: if we don't know the solution, try learn from a nearby peer who does
-    if (!this.memory.knows(best.problem)) {
+    if (!knows) {
+      // Prefer learning from a nearby peer who already solved it
       const teacher = peers.find(
-        (p) => p.id !== this.id && p.memory.knows(best.problem) && p.position.distanceTo(this.position) < 8,
+        (p) =>
+          p.id !== this.id &&
+          p.memory.knows(best.problem) &&
+          p.position.distanceTo(this.position) < 9,
       )
-      if (teacher) {
-        this.memory.learnFrom(teacher.memory, best.problem, teacher.id, time)
-        log({
-          kind: 'learn',
-          text: `${this.name} imite ${teacher.name} pour ${SOLUTION_RECIPES[best.problem].label}`,
-        })
-      } else if (Math.random() < 0.55) {
-        // Discover by short-term problem solving
-        this.memory.remember({
-          problem: best.problem,
-          ...SOLUTION_RECIPES[best.problem],
-          learnedAt: time,
-          successCount: 1,
-        })
-        log({
-          kind: 'learn',
-          text: `${this.name} découvre comment ${SOLUTION_RECIPES[best.problem].label}`,
-        })
+      if (teacher && Math.random() < 0.7) {
+        const learned = this.memory.learnFrom(
+          teacher.memory,
+          best.problem,
+          { id: teacher.id, name: teacher.name },
+          time,
+          'watch',
+        )
+        if (learned) {
+          this.noteLearn(best.problem, 'watch', time, log, {
+            id: teacher.id,
+            name: teacher.name,
+          })
+        }
       } else {
-        // Fail to solve this tick — bump alternative
-        this.thinkCooldown = 1.5
+        // Trial: attempt without memory; remember only on success
+        this.intent = {
+          problem: best.problem,
+          target: best.target,
+          stepIndex: 0,
+          discovering: true,
+        }
+        this.phase = 'move'
+        log({
+          kind: 'action',
+          text: `${this.name} cherche comment ${SOLUTION_RECIPES[best.problem].label}…`,
+        })
         return
       }
+    } else if ((this.memory.recall(best.problem)?.successCount ?? 0) >= 1 && Math.random() < 0.35) {
+      log({
+        kind: 'action',
+        text: `${this.name} réutilise : ${SOLUTION_RECIPES[best.problem].label}`,
+      })
     }
 
     this.intent = {
@@ -303,22 +435,107 @@ export class NpcAgent {
     },
   ) {
     const intent = this.intent!
+
+    if (this.phase === 'watch' && intent.watching) {
+      const peer = intent.watching
+      intent.target.copy(peer.position)
+      const near = this.moveToward(intent.target, dt)
+      this.actTimer -= dt
+      if (near || this.actTimer <= 0) {
+        if (!this.memory.knows(intent.problem)) {
+          if (peer.memory.knows(intent.problem)) {
+            const learned = this.memory.learnFrom(
+              peer.memory,
+              intent.problem,
+              { id: peer.id, name: peer.name },
+              time,
+              'watch',
+            )
+            if (learned) {
+              this.noteLearn(intent.problem, 'watch', time, log, {
+                id: peer.id,
+                name: peer.name,
+              })
+            }
+          } else {
+            // Situational discovery (e.g. empty stall while watching the baker)
+            this.memory.remember({
+              problem: intent.problem,
+              ...SOLUTION_RECIPES[intent.problem],
+              learnedAt: time,
+              successCount: 1,
+              origin: 'discovery',
+              teacherId: peer.id,
+              teacherName: peer.name,
+            })
+            this.noteLearn(intent.problem, 'discovery', time, log, {
+              id: peer.id,
+              name: peer.name,
+            })
+          }
+        }
+        // After watching, reuse immediately (shared problems only)
+        if (
+          intent.problem === 'restock_bread' ||
+          intent.problem === 'tend_forge' ||
+          intent.problem === 'drive_cart'
+        ) {
+          if (!occupationKnows(this.occupation, intent.problem)) {
+            this.intent = null
+            this.phase = 'idle'
+            return
+          }
+        }
+        const nextProblem =
+          intent.problem === 'empty_stall' && this.drives.thirst > 0.45
+            ? ('fetch_water' as const)
+            : intent.problem
+        this.intent = {
+          problem: nextProblem,
+          target: targetFor(nextProblem, anchors, market, peers, this),
+          stepIndex: 0,
+        }
+        this.phase = 'move'
+      }
+      return
+    }
+
     if (this.phase === 'move') {
       const arrived = this.moveToward(intent.target, dt)
       if (arrived) {
         this.phase = intent.problem === 'socialize' ? 'talk' : 'act'
-        this.actTimer = intent.problem === 'drive_cart' ? 12 : 2.2 + Math.random() * 1.5
+        this.actTimer = intent.problem === 'drive_cart' ? 12 : 2.0 + Math.random() * 1.2
         if (intent.problem === 'move_barrel') {
           const helper = nearestPeer(this, peers, 10)
           if (helper) {
             intent.cooperatingWith = helper
-            // Teach helper if needed
             if (!helper.memory.knows('move_barrel')) {
-              helper.memory.learnFrom(this.memory, 'move_barrel', this.id, time)
-              log({
-                kind: 'help',
-                text: `${this.name} montre à ${helper.name} comment déplacer le tonneau`,
-              })
+              const learned = helper.memory.learnFrom(
+                this.memory.knows('move_barrel')
+                  ? this.memory
+                  : seedTempMemory('move_barrel'),
+                'move_barrel',
+                { id: this.id, name: this.name },
+                time,
+                'help',
+              )
+              // Ensure teacher also knows (discovery through cooperation)
+              if (!this.memory.knows('move_barrel')) {
+                this.memory.remember({
+                  problem: 'move_barrel',
+                  ...SOLUTION_RECIPES.move_barrel,
+                  learnedAt: time,
+                  successCount: 1,
+                  origin: 'discovery',
+                })
+                this.noteLearn('move_barrel', 'discovery', time, log)
+              }
+              if (learned) {
+                helper.noteLearn('move_barrel', 'help', time, log, {
+                  id: this.id,
+                  name: this.name,
+                })
+              }
             } else {
               log({
                 kind: 'help',
@@ -335,6 +552,21 @@ export class NpcAgent {
             helper.actTimer = 3
           }
           this.phase = 'cooperate'
+          this.actTimer = 3
+        }
+        if (intent.problem === 'empty_stall') {
+          // Seek baker and learn restock / empty_stall by watching
+          const baker = peers.find((p) => p.occupation === 'baker')
+          if (baker) {
+            intent.target.copy(baker.position)
+            intent.watching = baker
+            this.phase = 'watch'
+            this.actTimer = 4
+            log({
+              kind: 'action',
+              text: `${this.name} trouve l’étal vide — observe ${baker.name}`,
+            })
+          }
         }
       }
       return
@@ -346,17 +578,24 @@ export class NpcAgent {
       if (other) {
         faceToward(this.mesh, other.position)
         faceToward(other.mesh, this.position)
-        // Knowledge transfer while chatting
-        if (Math.random() < dt * 0.4) {
-          const known = this.memory.all()
+        if (Math.random() < dt * 0.55) {
+          const known = this.memory.all().filter((s) => s.origin !== 'seed' || Math.random() < 0.3)
           if (known.length > 0) {
             const tip = known[Math.floor(Math.random() * known.length)]
             if (!other.memory.knows(tip.problem)) {
-              other.memory.learnFrom(this.memory, tip.problem, this.id, time)
-              log({
-                kind: 'learn',
-                text: `${this.name} enseigne à ${other.name}: ${SOLUTION_RECIPES[tip.problem].label}`,
-              })
+              const learned = other.memory.learnFrom(
+                this.memory,
+                tip.problem,
+                { id: this.id, name: this.name },
+                time,
+                'watch',
+              )
+              if (learned) {
+                other.noteLearn(tip.problem, 'watch', time, log, {
+                  id: this.id,
+                  name: this.name,
+                })
+              }
             }
           }
         }
@@ -371,7 +610,7 @@ export class NpcAgent {
     if (this.phase === 'act' || this.phase === 'cooperate') {
       this.actTimer -= dt
       if (intent.problem === 'drive_cart' && extras.cartRig) {
-        this.driveCart(dt, anchors, extras.cartRig)
+        this.driveCart(extras.cartRig)
       }
       if (this.actTimer <= 0) {
         this.completeIntent(time, market, log, extras, anchors)
@@ -393,17 +632,27 @@ export class NpcAgent {
   ) {
     const intent = this.intent!
     const recipe = SOLUTION_RECIPES[intent.problem]
-    this.memory.remember({
-      problem: intent.problem,
-      steps: recipe.steps,
-      placeHint: recipe.placeHint,
-      learnedAt: time,
-      successCount: (this.memory.recall(intent.problem)?.successCount ?? 0) + 1,
-    })
+    const firstTime = !this.memory.knows(intent.problem)
+
+    if (firstTime || intent.discovering) {
+      this.memory.remember({
+        problem: intent.problem,
+        steps: recipe.steps,
+        placeHint: recipe.placeHint,
+        learnedAt: time,
+        successCount: 1,
+        origin: 'discovery',
+      })
+      if (firstTime) {
+        this.noteLearn(intent.problem, 'discovery', time, log)
+      }
+    } else {
+      this.memory.markSuccess(intent.problem)
+    }
 
     switch (intent.problem) {
       case 'restock_bread': {
-        const added = market.restock('bakery', 4)
+        const added = market.restock('bakery', 5)
         this.drives.workNeed = Math.max(0, this.drives.workNeed - 0.55)
         log({ kind: 'economy', text: `${this.name} repose ${added} pains à l’étal` })
         break
@@ -415,24 +664,46 @@ export class NpcAgent {
         break
       }
       case 'browse_market': {
-        const stall = market.isLow('bakery') ? 'produce' : 'bakery'
-        if (market.browse(stall as 'bakery' | 'produce', 1)) {
+        const stall: 'bakery' | 'produce' = market.stalls.bakery.amount > 0 ? 'bakery' : 'produce'
+        if (market.browse(stall, 1)) {
           this.drives.hunger = Math.max(0, this.drives.hunger - 0.4)
           log({ kind: 'action', text: `${this.name} achète aux étals` })
         } else {
-          // Problem: empty stall — invent fetch/restock if baker nearby knowledge
-          if (!this.memory.knows('restock_bread') && this.occupation !== 'baker') {
-            // Seek teacher later; for now try fountain water as consolation
-            log({ kind: 'action', text: `${this.name} trouve l’étal vide…` })
+          log({ kind: 'action', text: `${this.name} trouve l’étal vide…` })
+          // Convert to empty_stall discovery next think
+          if (!this.memory.knows('empty_stall')) {
+            this.memory.remember({
+              problem: 'empty_stall',
+              ...SOLUTION_RECIPES.empty_stall,
+              learnedAt: time,
+              successCount: 1,
+              origin: 'discovery',
+            })
+            this.noteLearn('empty_stall', 'discovery', time, log)
           }
-          market.restock('produce', 1)
         }
         this.drives.workNeed = Math.max(0, this.drives.workNeed - 0.15)
         break
       }
+      case 'empty_stall': {
+        // After watching baker, learn restock_bread as knowledge of the solution path
+        const baker = anchors.bakery
+        void baker
+        if (!this.memory.knows('restock_bread')) {
+          // Understanding only — townsfolk don't restock, but know the baker does
+          log({
+            kind: 'learn',
+            text: `${this.name} comprend : c’est la boulangère qui remplit l’étal`,
+          })
+        }
+        market.restock('produce', 1)
+        this.drives.hunger = Math.max(0, this.drives.hunger - 0.1)
+        break
+      }
       case 'fetch_water':
-        this.drives.hunger = Math.max(0, this.drives.hunger - 0.15)
-        log({ kind: 'action', text: `${this.name} remplit un seau à la fontaine` })
+        this.drives.thirst = Math.max(0, this.drives.thirst - 0.7)
+        this.drives.hunger = Math.max(0, this.drives.hunger - 0.08)
+        log({ kind: 'action', text: `${this.name} boit à la fontaine` })
         break
       case 'feed_chickens':
         extras.feedChickens()
@@ -441,13 +712,18 @@ export class NpcAgent {
         break
       case 'move_barrel':
         extras.barrelMoved.value = true
-        // Nudge barrel mesh if present via anchors — handled visually by flag in main
         this.drives.workNeed = Math.max(0, this.drives.workNeed - 0.4)
         log({ kind: 'help', text: `${this.name} a déplacé le tonneau lourd` })
         break
       case 'rest':
-        this.drives.fatigue = Math.max(0, this.drives.fatigue - 0.6)
-        log({ kind: 'action', text: `${this.name} se repose sur la place` })
+        this.drives.fatigue = Math.max(0, this.drives.fatigue - 0.65)
+        log({
+          kind: 'action',
+          text:
+            this.occupation === 'baker'
+              ? `${this.name} (boulangère fatiguée) se repose sur la place`
+              : `${this.name} se repose sur la place`,
+        })
         break
       case 'socialize':
         this.drives.sociability = Math.max(0, this.drives.sociability - 0.5)
@@ -460,11 +736,9 @@ export class NpcAgent {
 
     this.intent = null
     this.phase = 'idle'
-    void anchors
   }
 
-  private driveCart(_dt: number, _anchors: TownAnchors, cartRig: THREE.Object3D) {
-    // Cart motion is owned by CartNavigator in main; driver just rides along.
+  private driveCart(cartRig: THREE.Object3D) {
     this.mesh.position.x = cartRig.position.x
     this.mesh.position.z = cartRig.position.z
     this.mesh.position.y = 0
@@ -476,7 +750,6 @@ export class NpcAgent {
     let goalX = target.x
     let goalZ = target.z
 
-    // Keep goals outside solids
     if (this.collision?.isBlocked(goalX, goalZ, NPC_RADIUS)) {
       const free = this.collision.resolve(goalX, goalZ, NPC_RADIUS + 0.15)
       goalX = free.x
@@ -488,7 +761,8 @@ export class NpcAgent {
     const dx = goalX - pos.x
     const dz = goalZ - pos.z
     const dist = Math.hypot(dx, dz)
-    if (dist < 0.55) {
+    const arriveR = this.intent?.problem === 'fetch_water' ? 1.35 : 0.55
+    if (dist < arriveR) {
       this.stuckTimer = 0
       return true
     }
@@ -537,6 +811,54 @@ export class NpcAgent {
   }
 }
 
+function seedTempMemory(problem: ProblemKind): MemoryBank {
+  const bank = new MemoryBank()
+  bank.remember({
+    problem,
+    ...SOLUTION_RECIPES[problem],
+    learnedAt: 0,
+    successCount: 1,
+    origin: 'discovery',
+  })
+  return bank
+}
+
+function targetFor(
+  problem: ProblemKind,
+  anchors: TownAnchors,
+  market: Market,
+  peers: NpcAgent[],
+  self: NpcAgent,
+): THREE.Vector3 {
+  switch (problem) {
+    case 'fetch_water':
+      return anchors.fountain.clone()
+    case 'feed_chickens':
+      return anchors.chickenArea.clone()
+    case 'move_barrel':
+      return anchors.barrel.clone()
+    case 'restock_bread':
+    case 'empty_stall':
+      return anchors.bakery.clone()
+    case 'tend_forge':
+      return anchors.blacksmith.clone()
+    case 'rest':
+      return anchors.restSpots[0].clone()
+    case 'browse_market':
+      return market.stalls.bakery.amount > 0
+        ? anchors.stalls.bakery.clone()
+        : anchors.stalls.produce.clone()
+    case 'socialize': {
+      const p = nearestPeer(self, peers, 20)
+      return p ? p.position.clone() : anchors.plaza.clone()
+    }
+    case 'drive_cart':
+      return anchors.cartPath[0].clone()
+    default:
+      return anchors.plaza.clone()
+  }
+}
+
 function faceToward(obj: THREE.Object3D, target: THREE.Vector3) {
   const dx = target.x - obj.position.x
   const dz = target.z - obj.position.z
@@ -565,10 +887,7 @@ function occupationKnows(occ: Occupation, problem: ProblemKind): boolean {
   return false
 }
 
-export function createTownsfolk(
-  scene: THREE.Scene,
-  anchors: TownAnchors,
-): NpcAgent[] {
+export function createTownsfolk(scene: THREE.Scene, anchors: TownAnchors): NpcAgent[] {
   const configs: AgentConfig[] = [
     {
       id: 'baker-1',
@@ -576,6 +895,8 @@ export function createTownsfolk(
       occupation: 'baker',
       style: 'feminine',
       position: anchors.bakery.clone(),
+      // Tired baker — concrete problem
+      drives: { fatigue: 0.82, workNeed: 0.55, thirst: 0.25 },
     },
     {
       id: 'smith-1',
@@ -583,6 +904,7 @@ export function createTownsfolk(
       occupation: 'blacksmith',
       style: 'masculine',
       position: anchors.blacksmith.clone(),
+      drives: { workNeed: 0.5 },
     },
     {
       id: 'merchant-1',
@@ -590,6 +912,7 @@ export function createTownsfolk(
       occupation: 'merchant',
       style: 'feminine',
       position: anchors.stalls.produce.clone(),
+      drives: { hunger: 0.5, workNeed: 0.45 },
     },
     {
       id: 'driver-1',
@@ -604,6 +927,8 @@ export function createTownsfolk(
       occupation: 'townsfolk',
       style: 'feminine',
       position: new THREE.Vector3(-2, 0, 5),
+      // Will learn fountain by discovery or watching Anne
+      drives: { thirst: 0.72, hunger: 0.4 },
     },
     {
       id: 'town-2',
@@ -611,6 +936,8 @@ export function createTownsfolk(
       occupation: 'townsfolk',
       style: 'masculine',
       position: new THREE.Vector3(2.5, 0, 4),
+      // Barrel + chickens helper
+      drives: { workNeed: 0.7, thirst: 0.35 },
     },
     {
       id: 'town-3',
@@ -618,6 +945,8 @@ export function createTownsfolk(
       occupation: 'townsfolk',
       style: 'feminine',
       position: new THREE.Vector3(1, 0, 7),
+      // Very thirsty — likely first fountain discovery
+      drives: { thirst: 0.88, hunger: 0.35 },
     },
   ]
 

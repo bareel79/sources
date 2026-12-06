@@ -5,6 +5,7 @@ import { CartNavigator } from './world/cart'
 import { WalkControls } from './player/controls'
 import { Market } from './economy/market'
 import { createTownsfolk, type LifeEvent } from './npc/agent'
+import { LearningLedger } from './npc/memory'
 import { ChickenFlock } from './animals/chickens'
 import { Hud, createStartOverlay } from './ui/hud'
 
@@ -55,10 +56,19 @@ scene.add(bounce)
 
 const town = buildTown(scene)
 const market = new Market()
+// Concrete problem: empty bakery stall at dawn
+market.stalls.bakery.amount = 0
+
+const ledger = new LearningLedger()
 const agents = createTownsfolk(scene, town.anchors)
-for (const agent of agents) agent.setCollision(town.collision)
+for (const agent of agents) {
+  agent.setCollision(town.collision)
+  agent.setLedger(ledger)
+}
 
 const chickens = new ChickenFlock(town.anchors.chickenArea, 5)
+// Concrete problem: hungry chickens
+chickens.hunger = 0.85
 chickens.setCollision(town.collision)
 scene.add(chickens.group)
 
@@ -67,6 +77,7 @@ const cartNav =
   cartRig != null
     ? new CartNavigator(cartRig, town.anchors.cartPath, town.collision, town.cartCollider)
     : null
+// Concrete problem: heavy barrel still blocking
 const barrelMoved = { value: false }
 const heavyBarrel = town.root.getObjectByName('heavyBarrel')
 const heavyBarrelCollider = town.collision.colliders.find((c) => c.label === 'heavyBarrel')
@@ -75,6 +86,7 @@ const controls = new WalkControls(camera, renderer.domElement)
 controls.collision = town.collision
 
 const hud = new Hud(document.body)
+hud.bindLedger(ledger)
 hud.syncMarket(market)
 market.onChange(() => hud.syncMarket(market))
 
@@ -86,7 +98,7 @@ createStartOverlay(document.body, () => {
   controls.requestLock()
   eventLog({
     kind: 'action',
-    text: 'La ville s’éveille — Marta, Jonas et les autres reprennent leurs tâches.',
+    text: 'Aube : étal de pain vide, poules affamées, tonneau lourd, Marta épuisée, soif à la fontaine.',
   })
 })
 
