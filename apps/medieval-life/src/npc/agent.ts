@@ -1,12 +1,15 @@
 import * as THREE from 'three'
 import type { Market } from '../economy/market'
 import type { TownAnchors } from '../world/town'
+import type { CollisionWorld } from '../world/collision'
 import {
   MemoryBank,
   SOLUTION_RECIPES,
   type ProblemKind,
 } from './memory'
 import { animateWalk, createNpcMesh, type Occupation } from './visuals'
+
+const NPC_RADIUS = 0.38
 
 export interface AgentConfig {
   id: string
@@ -55,7 +58,9 @@ export class NpcAgent {
   private actTimer = 0
   private walkSeed = Math.random() * 100
   private thinkCooldown = 0
+  private stuckTimer = 0
   private readonly speed: number
+  private collision: CollisionWorld | null = null
 
   constructor(cfg: AgentConfig) {
     this.id = cfg.id
@@ -95,6 +100,13 @@ export class NpcAgent {
 
   get position() {
     return this.mesh.position
+  }
+
+  setCollision(world: CollisionWorld) {
+    this.collision = world
+    const fixed = world.resolve(this.mesh.position.x, this.mesh.position.z, NPC_RADIUS)
+    this.mesh.position.x = fixed.x
+    this.mesh.position.z = fixed.z
   }
 
   update(
@@ -469,14 +481,56 @@ export class NpcAgent {
 
   private moveToward(target: THREE.Vector3, dt: number): boolean {
     const pos = this.mesh.position
-    const dx = target.x - pos.x
-    const dz = target.z - pos.z
+    let goalX = target.x
+    let goalZ = target.z
+
+    // Keep goals outside solids
+    if (this.collision?.isBlocked(goalX, goalZ, NPC_RADIUS)) {
+      const free = this.collision.resolve(goalX, goalZ, NPC_RADIUS + 0.15)
+      goalX = free.x
+      goalZ = free.z
+      target.x = goalX
+      target.z = goalZ
+    }
+
+    const dx = goalX - pos.x
+    const dz = goalZ - pos.z
     const dist = Math.hypot(dx, dz)
-    if (dist < 0.55) return true
+    if (dist < 0.55) {
+      this.stuckTimer = 0
+      return true
+    }
+
     const step = Math.min(dist, this.speed * dt)
-    pos.x += (dx / dist) * step
-    pos.z += (dz / dist) * step
-    faceToward(this.mesh, target)
+    const wantX = (dx / dist) * step
+    const wantZ = (dz / dist) * step
+    const beforeX = pos.x
+    const beforeZ = pos.z
+
+    if (this.collision) {
+      const next = this.collision.moveWithSlide(pos.x, pos.z, wantX, wantZ, NPC_RADIUS)
+      pos.x = next.x
+      pos.z = next.z
+    } else {
+      pos.x += wantX
+      pos.z += wantZ
+    }
+
+    const moved = Math.hypot(pos.x - beforeX, pos.z - beforeZ)
+    if (moved < step * 0.15) {
+      this.stuckTimer += dt
+      if (this.stuckTimer > 0.7 && this.collision) {
+        const detour = this.collision.findFreeNear(pos.x, pos.z, NPC_RADIUS, goalX, goalZ)
+        if (detour && this.intent) {
+          this.intent.target.set(detour.x, 0, detour.z)
+        }
+        this.stuckTimer = 0
+      }
+    } else {
+      this.stuckTimer = 0
+    }
+
+    faceToward(this.mesh, new THREE.Vector3(goalX, 0, goalZ))
     return false
   }
 

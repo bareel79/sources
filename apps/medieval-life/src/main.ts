@@ -1,6 +1,7 @@
 import './style.css'
 import * as THREE from 'three'
 import { buildTown, findCartRig } from './world/town'
+import { palette } from './world/materials'
 import { WalkControls } from './player/controls'
 import { Market } from './economy/market'
 import { createTownsfolk, type LifeEvent } from './npc/agent'
@@ -17,43 +18,58 @@ renderer.shadowMap.enabled = true
 renderer.shadowMap.type = THREE.PCFSoftShadowMap
 renderer.outputColorSpace = THREE.SRGBColorSpace
 renderer.toneMapping = THREE.ACESFilmicToneMapping
-renderer.toneMappingExposure = 1.05
+renderer.toneMappingExposure = 1.12
 app.appendChild(renderer.domElement)
 
 const scene = new THREE.Scene()
-scene.background = new THREE.Color(0xb8c4c8)
-scene.fog = new THREE.Fog(0xb8c4c8, 45, 110)
+scene.background = new THREE.Color(palette.sky)
+scene.fog = new THREE.Fog(palette.fog, 38, 105)
 
-const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 200)
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 200)
 
-// Soft overcast / golden-hour blend lighting from the reference
-const hemi = new THREE.HemisphereLight(0xdde6ef, 0x4a5a3a, 0.85)
+// Soft overcast + warm key light (reference golden-hour / cloudy blend)
+const hemi = new THREE.HemisphereLight(0xe8eef4, 0x5a6a48, 0.7)
 scene.add(hemi)
-const sun = new THREE.DirectionalLight(0xffe2b8, 1.15)
-sun.position.set(-25, 35, 20)
+
+const sun = new THREE.DirectionalLight(0xffe0b0, 1.35)
+sun.position.set(-22, 32, 18)
 sun.castShadow = true
 sun.shadow.mapSize.set(2048, 2048)
-sun.shadow.camera.near = 1
-sun.shadow.camera.far = 120
-sun.shadow.camera.left = -40
-sun.shadow.camera.right = 40
-sun.shadow.camera.top = 40
-sun.shadow.camera.bottom = -40
+sun.shadow.bias = -0.00025
+sun.shadow.normalBias = 0.04
+sun.shadow.camera.near = 2
+sun.shadow.camera.far = 130
+sun.shadow.camera.left = -45
+sun.shadow.camera.right = 45
+sun.shadow.camera.top = 45
+sun.shadow.camera.bottom = -45
 scene.add(sun)
-const fill = new THREE.DirectionalLight(0xa8b8c8, 0.35)
-fill.position.set(20, 15, -10)
+
+const fill = new THREE.DirectionalLight(0xb0c0d0, 0.4)
+fill.position.set(18, 14, -12)
 scene.add(fill)
+
+const rim = new THREE.DirectionalLight(0xd8e4f0, 0.22)
+rim.position.set(5, 8, 25)
+scene.add(rim)
 
 const town = buildTown(scene)
 const market = new Market()
 const agents = createTownsfolk(scene, town.anchors)
+for (const agent of agents) agent.setCollision(town.collision)
+
 const chickens = new ChickenFlock(town.anchors.chickenArea, 5)
+chickens.setCollision(town.collision)
 scene.add(chickens.group)
+
 const cartRig = findCartRig(town.root)
 const barrelMoved = { value: false }
 const heavyBarrel = town.root.getObjectByName('heavyBarrel')
+const heavyBarrelCollider = town.collision.colliders.find((c) => c.label === 'heavyBarrel')
 
 const controls = new WalkControls(camera, renderer.domElement)
+controls.collision = town.collision
+
 const hud = new Hud(document.body)
 hud.syncMarket(market)
 market.onChange(() => hud.syncMarket(market))
@@ -85,16 +101,15 @@ const clock = new THREE.Clock()
 function animateSmoke(t: number) {
   for (let i = 0; i < town.smokePuffs.length; i++) {
     const puff = town.smokePuffs[i]
-    const base = 5.2 + i * 0.55
-    puff.position.y = base + (t * 0.35 + i) % 2.5
-    puff.position.x = 8.8 + Math.sin(t * 0.4 + i) * 0.25
-    const mat = puff.material as THREE.MeshStandardMaterial
-    mat.opacity = 0.35 * (1 - ((t * 0.35 + i) % 2.5) / 2.5)
-    const s = 0.7 + ((t * 0.35 + i) % 2.5) * 0.25
-    puff.scale.setScalar(s)
+    const base = 5.4 + i * 0.55
+    puff.position.y = base + ((t * 0.35 + i) % 2.5)
+    puff.position.x = 9.0 + Math.sin(t * 0.4 + i) * 0.28
+    const m = puff.material as THREE.MeshStandardMaterial
+    m.opacity = 0.32 * (1 - (((t * 0.35 + i) % 2.5) / 2.5))
+    puff.scale.setScalar(0.7 + ((t * 0.35 + i) % 2.5) * 0.28)
   }
   for (const sign of town.hangingSigns) {
-    sign.rotation.z = Math.sin(t * 1.2) * 0.04
+    sign.rotation.z = Math.sin(t * 1.15) * 0.05
   }
 }
 
@@ -109,6 +124,21 @@ function tick() {
 
   if (barrelMoved.value && heavyBarrel) {
     heavyBarrel.position.lerp(new THREE.Vector3(5.2, 0.35, 1.0), 1 - Math.pow(0.05, dt))
+    if (heavyBarrelCollider && heavyBarrelCollider.kind === 'circle') {
+      heavyBarrelCollider.x = heavyBarrel.position.x
+      heavyBarrelCollider.z = heavyBarrel.position.z
+    }
+  }
+
+  // Keep cart collider in sync with the moving cart
+  if (cartRig) {
+    town.collision.setBox(
+      town.cartCollider,
+      cartRig.position.x + Math.sin(cartRig.rotation.y) * 0.6,
+      cartRig.position.z + Math.cos(cartRig.rotation.y) * 0.6,
+      2.5,
+      1.15,
+    )
   }
 
   for (const agent of agents) {
@@ -120,9 +150,8 @@ function tick() {
     })
   }
 
-  // Gentle camera bob when walking near ground
   if (controls.isLocked && camera.position.y < 2.2) {
-    camera.position.y += Math.sin(t * 9) * 0.004
+    camera.position.y += Math.sin(t * 9) * 0.003
   }
 
   renderer.render(scene, camera)
