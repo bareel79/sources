@@ -204,15 +204,29 @@ function halfTimberHouse(
 
   for (const zSign of [1, -1]) {
     const gz = zSign * (upperD / 2 + jetty * 0.25) + (zSign > 0 ? 0.02 : -0.02)
-    const gable = new THREE.Mesh(new THREE.ConeGeometry(upperW * 0.55, 1.85, 3), materials.plaster)
-    gable.position.set(0, h + 0.75, gz)
-    gable.rotation.y = Math.PI / 2
-    gable.scale.set(1, 1, 0.25)
+    // Flat triangular gable (avoid ConeGeometry spikes)
+    const gableShape = new THREE.Shape()
+    const half = upperW * 0.48
+    gableShape.moveTo(-half, 0)
+    gableShape.lineTo(half, 0)
+    gableShape.lineTo(0, 1.75)
+    gableShape.lineTo(-half, 0)
+    const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.14, bevelEnabled: false })
+    const gable = new THREE.Mesh(gableGeo, materials.plaster)
+    gable.position.set(0, h + 0.35, gz - zSign * 0.07)
+    if (zSign < 0) gable.rotation.y = Math.PI
     gable.castShadow = true
     group.add(gable)
-    group.add(box(0.12, 1.6, 0.12, materials.timber, -upperW * 0.24, h + 0.9, gz + zSign * 0.04))
-    group.add(box(0.12, 1.6, 0.12, materials.timber, upperW * 0.24, h + 0.9, gz + zSign * 0.04))
-    group.add(box(0.12, 1.2, 0.12, materials.timber, 0, h + 1.1, gz + zSign * 0.04))
+    group.add(box(0.12, 1.55, 0.12, materials.timber, -upperW * 0.22, h + 0.95, gz + zSign * 0.04))
+    group.add(box(0.12, 1.55, 0.12, materials.timber, upperW * 0.22, h + 0.95, gz + zSign * 0.04))
+    group.add(box(0.12, 1.15, 0.12, materials.timber, 0, h + 1.15, gz + zSign * 0.04))
+    // Rake boards along gable edges
+    const rakeL = box(0.1, 1.85, 0.1, materials.timber, -upperW * 0.22, h + 1.05, gz + zSign * 0.06)
+    rakeL.rotation.z = 0.65
+    group.add(rakeL)
+    const rakeR = box(0.1, 1.85, 0.1, materials.timber, upperW * 0.22, h + 1.05, gz + zSign * 0.06)
+    rakeR.rotation.z = -0.65
+    group.add(rakeR)
   }
 
   // Chimney with pots
