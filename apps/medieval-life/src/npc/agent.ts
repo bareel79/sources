@@ -53,6 +53,7 @@ export class NpcAgent {
   readonly id: string
   readonly name: string
   readonly occupation: Occupation
+  readonly style: NpcStyle
   readonly mesh: THREE.Group
   readonly memory = new MemoryBank()
   readonly drives: Drives
@@ -71,8 +72,8 @@ export class NpcAgent {
     this.id = cfg.id
     this.name = cfg.name
     this.occupation = cfg.occupation
-    const style = cfg.style ?? (cfg.id.length % 2 === 0 ? 'feminine' : 'masculine')
-    this.mesh = createNpcMesh(cfg.occupation, cfg.id.length + cfg.name.length, style)
+    this.style = cfg.style ?? (cfg.id.length % 2 === 0 ? 'feminine' : 'masculine')
+    this.mesh = createNpcMesh(cfg.occupation, cfg.id.length + cfg.name.length, this.style)
     this.mesh.position.copy(cfg.position)
     this.mesh.position.y = 0
     this.speed = 1.4 + Math.random() * 0.6

@@ -731,6 +731,8 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
 
   for (const h of houses) {
     const mesh = halfTimberHouse(h.w, h.h, h.d, { stoneBase: true })
+    mesh.name = `house-${h.label}`
+    mesh.userData.houseSpec = { w: h.w, h: h.h, d: h.d, label: h.label }
     mesh.position.set(h.x, 0, h.z)
     mesh.rotation.y = h.yaw
     root.add(mesh)
@@ -908,4 +910,40 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
 
 export function findCartRig(root: THREE.Group): THREE.Object3D | null {
   return root.getObjectByName('cartRig') ?? null
+}
+
+/** Main-street house labels that get Hunyuan wall + gable volumes. */
+export const HUNYUAN_HOUSE_LABELS = ['bakery', 'smith', 'houseC'] as const
+
+/**
+ * Attach Hunyuan half-timber wall + gable volumes onto named houses.
+ * Colliders stay on the existing oriented boxes — visuals only.
+ */
+export function applyHunyuanFacades(
+  root: THREE.Group,
+  makeWall: (height: number, width: number) => THREE.Group,
+  makeGable: (width: number, depth: number) => THREE.Group,
+) {
+  for (const label of HUNYUAN_HOUSE_LABELS) {
+    const house = root.getObjectByName(`house-${label}`) as THREE.Group | undefined
+    if (!house) continue
+    const spec = house.userData.houseSpec as { w: number; h: number; d: number } | undefined
+    if (!spec) continue
+
+    const wall = makeWall(spec.h * 0.95, spec.w * 0.95)
+    // Detailed half-timber face toward street (+Z)
+    wall.rotation.y = Math.PI
+    wall.updateMatrixWorld(true)
+    const wallSize = new THREE.Box3().setFromObject(wall).getSize(new THREE.Vector3())
+    wall.position.z += spec.d / 2 - wallSize.z * 0.35 + 0.25
+    house.add(wall)
+
+    const gable = makeGable(wallSize.x * 1.02, Math.max(0.65, wallSize.z * 0.85))
+    gable.rotation.y = Math.PI
+    gable.updateMatrixWorld(true)
+    const gableSize = new THREE.Box3().setFromObject(gable).getSize(new THREE.Vector3())
+    gable.position.z += wall.position.z
+    gable.position.y += Math.max(wallSize.y - gableSize.y * 0.1, wallSize.y * 0.8)
+    house.add(gable)
+  }
 }

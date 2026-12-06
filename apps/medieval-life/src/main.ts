@@ -1,6 +1,6 @@
 import './style.css'
 import * as THREE from 'three'
-import { buildTown, findCartRig } from './world/town'
+import { buildTown, findCartRig, applyHunyuanFacades } from './world/town'
 import { CartNavigator } from './world/cart'
 import { WalkControls } from './player/controls'
 import { Market } from './economy/market'
@@ -8,6 +8,12 @@ import { createTownsfolk, type LifeEvent } from './npc/agent'
 import { LearningLedger } from './npc/memory'
 import { ChickenFlock } from './animals/chickens'
 import { Hud, createStartOverlay } from './ui/hud'
+import {
+  makeHunyuanGable,
+  makeHunyuanWall,
+  mountHunyuanCharacter,
+  preloadHunyuan,
+} from './assets/hunyuan'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
 app.innerHTML = ''
@@ -166,4 +172,25 @@ function tick() {
   requestAnimationFrame(tick)
 }
 
+async function bootHunyuan() {
+  try {
+    await preloadHunyuan()
+    for (const agent of agents) {
+      mountHunyuanCharacter(agent.mesh, agent.style)
+    }
+    applyHunyuanFacades(town.root, makeHunyuanWall, makeHunyuanGable)
+    eventLog({
+      kind: 'action',
+      text: 'Modèles Hunyuan chargés — habitants et façades colombages.',
+    })
+  } catch (err) {
+    console.error('Hunyuan load failed; keeping procedural visuals', err)
+    eventLog({
+      kind: 'action',
+      text: 'Chargement Hunyuan impossible — maillages procéduraux conservés.',
+    })
+  }
+}
+
 tick()
+void bootHunyuan()
