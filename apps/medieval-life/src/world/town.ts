@@ -131,13 +131,28 @@ function addStoneCourses(group: THREE.Group, w: number, baseH: number, d: number
   for (let i = 0; i < n; i++) {
     const y = courseH * (i + 0.5)
     const inset = i % 2 === 0 ? 0.04 : 0.0
-    group.add(
-      box(w + 0.12 - inset, courseH * 0.85, 0.08, materials.stoneDark, 0, y, d / 2 + 0.06),
-    )
+    // Leave the doorway clear so the front courses don't stripe across the opening.
+    const gap = 0.64
+    const seg = (w + 0.12 - inset) / 2 - gap
+    const cx = gap + seg / 2
+    group.add(box(seg, courseH * 0.85, 0.08, materials.stoneDark, cx, y, d / 2 + 0.06))
+    group.add(box(seg, courseH * 0.85, 0.08, materials.stoneDark, -cx, y, d / 2 + 0.06))
     group.add(
       box(w + 0.12 - inset, courseH * 0.85, 0.08, materials.stonePlain, 0, y, -d / 2 - 0.06),
     )
   }
+}
+
+/** Wood floor, side walls, and a back wall in the doorway recess. */
+function addInteriorRoom(group: THREE.Group, zFront: number, zBack: number) {
+  const depth = zFront - zBack - 0.12
+  const z = (zBack + zFront) / 2 - 0.02
+  const wallMat = mat(0x6a5344, { rough: 0.95 })
+  group.add(box(2.0, 0.08, depth, materials.wood, 0, 0.05, z))
+  group.add(box(0.08, 1.55, depth, wallMat, 0.98, 0.82, z))
+  group.add(box(0.08, 1.55, depth, wallMat, -0.98, 0.82, z))
+  group.add(box(2.02, 1.55, 0.1, wallMat, 0, 0.82, zBack + 0.08))
+  group.add(box(2.02, 0.08, depth, materials.woodPlain, 0, 1.58, z))
 }
 
 function halfTimberHouse(
@@ -154,7 +169,21 @@ function halfTimberHouse(
   const upperD = d + jetty
 
   if (baseH > 0) {
-    group.add(box(w + 0.12, baseH, d + 0.12, materials.stone, 0, baseH / 2, 0))
+    // Solid stone everywhere except a room behind the door, so a sleeper is indoors.
+    const stoneW = w + 0.12
+    const stoneD = d + 0.12
+    const zB = -stoneD / 2
+    const zF = stoneD / 2
+    const zR = zF - 1.9
+    const rearD = Math.max(0.4, zR - zB)
+    group.add(box(stoneW, baseH, rearD, materials.stone, 0, baseH / 2, (zB + zR) / 2))
+    const sideD = Math.max(0.3, zF - zR)
+    const sideW = stoneW / 2 - 1.05
+    const sideCx = 1.05 + sideW / 2
+    const sideZ = (zR + zF) / 2
+    group.add(box(sideW, baseH, sideD, materials.stone, sideCx, baseH / 2, sideZ))
+    group.add(box(sideW, baseH, sideD, materials.stone, -sideCx, baseH / 2, sideZ))
+    addInteriorRoom(group, zF, zR)
     addStoneCourses(group, w, baseH, d)
     group.add(box(w + 0.32, 0.18, d + 0.32, materials.stoneDark, 0, baseH + 0.02, 0))
     // Quoins
@@ -265,14 +294,15 @@ function halfTimberHouse(
   const bed = new THREE.Group()
   bed.name = 'home-bed'
   bed.visible = false
-  bed.position.set(0, 0, doorZ + 0.62)
+  // Fully behind the door plane (street is +Z), on the interior floor.
+  bed.position.set(0, 0, d / 2 - 1.05)
   bed.add(box(1.9, 0.16, 0.78, materials.wood, 0, 0.24, 0))
   bed.add(box(1.75, 0.08, 0.66, mat(palette.tunicCream, { rough: 0.95 }), 0, 0.36, 0))
   bed.add(box(0.4, 0.08, 0.26, mat(palette.kerchief, { rough: 0.9 }), -0.48, 0.44, 0.05))
   group.add(bed)
 
-  const lamp = new THREE.PointLight(0xffb060, 0, 6, 2)
-  lamp.position.set(0.55, 1.45, doorZ + 0.15)
+  const lamp = new THREE.PointLight(0xffb060, 0, 7, 2)
+  lamp.position.set(0.35, 1.25, d / 2 - 0.35)
   lamp.visible = false
   group.add(lamp)
   group.userData.doorPivot = doorPivot
@@ -1003,16 +1033,13 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
     const lieX = Math.sin(lieYaw)
     const lieZ = Math.cos(lieYaw)
     const approach = toWorld(h.x, h.z, h.yaw, 0, doorZ + 1.25)
-    const bedCenter = toWorld(h.x, h.z, h.yaw, 0, doorZ + 0.72)
+    // Bed center matches the mesh: inside the room, not on the cobbles.
+    const bedCenter = toWorld(h.x, h.z, h.yaw, 0, h.d / 2 - 1.05)
     const door = stepFree(collision, approach.x, approach.z, outX, outZ, 0.42)
-    const feet = stepFree(
-      collision,
-      bedCenter.x - lieX * 0.72,
-      bedCenter.z - lieZ * 0.72,
-      outX,
-      outZ,
-      0.34,
-    )
+    const feet = {
+      x: bedCenter.x - lieX * 0.72,
+      z: bedCenter.z - lieZ * 0.72,
+    }
     const pivot = mesh.userData.doorPivot as THREE.Group
     const bedMesh = mesh.userData.bed as THREE.Object3D
     const lamp = mesh.userData.lamp as THREE.PointLight
@@ -1023,7 +1050,8 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
       lieYaw,
       setOpen(amount: number) {
         const k = THREE.MathUtils.clamp(amount, 0, 1)
-        pivot.rotation.y = k * 1.3
+        // Swing outward so the leaf stays clear of the bed and the opening reads from the street.
+        pivot.rotation.y = -k * 1.15
         bedMesh.visible = k > 0.12
         lamp.visible = k > 0.05
         lamp.intensity = k * 1.6
@@ -1064,11 +1092,14 @@ export function applyHunyuanFacades(
     const spec = house.userData.houseSpec as { w: number; h: number; d: number } | undefined
     if (!spec) continue
 
-    const wall = makeWall(spec.h * 0.98, spec.w * 0.96)
+    // Upper facade only. The ground floor stays open so the doorway and the bed inside it read.
+    const sill = 1.72
+    const wall = makeWall(Math.max(1.15, spec.h - sill), spec.w * 0.96)
     wall.updateMatrixWorld(true)
     const wallSize = new THREE.Box3().setFromObject(wall).getSize(new THREE.Vector3())
     // Street front is local +Z — sit the thick wall on the facade
     wall.position.z += spec.d / 2 - wallSize.z * 0.4 + 0.2
+    wall.position.y += sill
     house.add(wall)
 
     // Gable X matches wall X (v2 integration), then park on top of the wall
@@ -1076,7 +1107,7 @@ export function applyHunyuanFacades(
     gable.updateMatrixWorld(true)
     const gableSize = new THREE.Box3().setFromObject(gable).getSize(new THREE.Vector3())
     gable.position.z += wall.position.z
-    gable.position.y += wallSize.y - gableSize.y * 0.05
+    gable.position.y += wallSize.y - gableSize.y * 0.05 + sill
     house.add(gable)
   }
 }
