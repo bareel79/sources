@@ -8,7 +8,15 @@ import {
   SOLUTION_RECIPES,
   type ProblemKind,
 } from './memory'
-import { animateWalk, createNpcMesh, type NpcStyle, type Occupation } from './visuals'
+import type { NpcHome } from '../world/town'
+import {
+  animateNpc,
+  createNpcMesh,
+  isFeminine,
+  type NpcPose,
+  type NpcStyle,
+  type Occupation,
+} from './visuals'
 
 const NPC_RADIUS = 0.38
 
@@ -18,8 +26,17 @@ export interface AgentConfig {
   occupation: Occupation
   position: THREE.Vector3
   style?: NpcStyle
+  homeId: string
   /** Optional drive overrides to stage concrete town problems. */
   drives?: Partial<Drives>
+}
+
+export interface NeedRow {
+  name: string
+  hunger: number
+  thirst: number
+  fatigue: number
+  state: string
 }
 
 export interface LifeEvent {
@@ -36,7 +53,7 @@ export interface Drives {
   workNeed: number
 }
 
-type Phase = 'idle' | 'move' | 'act' | 'talk' | 'cooperate' | 'watch'
+type Phase = 'idle' | 'move' | 'act' | 'talk' | 'cooperate' | 'watch' | 'enter' | 'sleep' | 'leave'
 
 interface Intent {
   problem: ProblemKind
@@ -54,12 +71,16 @@ export class NpcAgent {
   readonly name: string
   readonly occupation: Occupation
   readonly style: NpcStyle
+  readonly home: NpcHome
   readonly mesh: THREE.Group
   readonly memory = new MemoryBank()
   readonly drives: Drives
 
   private intent: Intent | null = null
   private phase: Phase = 'idle'
+  private sleepStage: 'none' | 'enter' | 'asleep' | 'leave' = 'none'
+  private enterFrom = new THREE.Vector3()
+  private badge: THREE.Sprite | null = null
   private actTimer = 0
   private walkSeed = Math.random() * 100
   private thinkCooldown = 0
@@ -68,10 +89,11 @@ export class NpcAgent {
   private collision: CollisionWorld | null = null
   private ledger: LearningLedger | null = null
 
-  constructor(cfg: AgentConfig) {
+  constructor(cfg: AgentConfig, home: NpcHome) {
     this.id = cfg.id
     this.name = cfg.name
     this.occupation = cfg.occupation
+    this.home = home
     this.style = cfg.style ?? (cfg.id.length % 2 === 0 ? 'feminine' : 'masculine')
     this.mesh = createNpcMesh(cfg.occupation, cfg.id.length + cfg.name.length, this.style)
     this.mesh.position.copy(cfg.position)
@@ -95,6 +117,53 @@ export class NpcAgent {
     }
     if (occupationKnows(cfg.occupation, 'drive_cart')) {
       this.seedKnow('drive_cart')
+    }
+    if (occupationKnows(cfg.occupation, 'restock_produce')) {
+      this.seedKnow('restock_produce')
+    }
+  }
+
+  needRow(): NeedRow {
+    return {
+      name: this.name,
+      hunger: this.drives.hunger,
+      thirst: this.drives.thirst,
+      fatigue: this.drives.fatigue,
+      state: this.activityLabel(),
+    }
+  }
+
+  private activityLabel(): string {
+    const fem = isFeminine(this.style)
+    if (this.sleepStage === 'asleep') return fem ? 'endormie' : 'endormi'
+    if (this.sleepStage === 'enter') return 'rentre'
+    if (this.sleepStage === 'leave') return 'sort'
+    if (this.intent?.problem === 'rest' && this.phase === 'act') return fem ? 'assise' : 'assis'
+    switch (this.intent?.problem) {
+      case 'browse_market':
+        return this.phase === 'act' ? 'mange' : 'a faim'
+      case 'fetch_water':
+        return this.phase === 'act' ? 'boit' : 'a soif'
+      case 'restock_bread':
+        return 'cuit le pain'
+      case 'tend_forge':
+        return 'forge'
+      case 'restock_produce':
+        return 'apporte des légumes'
+      case 'feed_chickens':
+        return 'nourrit les poules'
+      case 'drive_cart':
+        return 'conduit'
+      case 'move_barrel':
+        return 'pousse le tonneau'
+      case 'socialize':
+        return 'discute'
+      case 'empty_stall':
+        return 'étal vide'
+      case 'sleep_home':
+        return fem ? 'rentre chez elle' : 'rentre chez lui'
+      default:
+        return this.phase === 'move' ? 'marche' : 'regarde'
     }
   }
 
@@ -120,6 +189,8 @@ export class NpcAgent {
     return (
       this.phase === 'act' ||
       this.phase === 'cooperate' ||
+      this.phase === 'sleep' ||
+      this.phase === 'enter' ||
       (this.phase === 'move' && this.intent != null && !this.intent.discovering && !this.intent.watching)
     )
   }
@@ -167,12 +238,46 @@ export class NpcAgent {
       this.wander(dt, anchors.plaza, 3)
     }
 
-    animateWalk(this.mesh, time + this.walkSeed, this.phase === 'move')
+    const pose = this.currentPose()
+    animateNpc(this.mesh, time + this.walkSeed, pose, this.home.lieYaw)
+    this.syncBadge(pose)
+  }
+
+  private currentPose(): NpcPose {
+    if (this.sleepStage === 'asleep') return 'sleep'
+    if (this.intent?.problem === 'rest' && this.phase === 'act') return 'sit'
+    if (
+      this.phase === 'move' ||
+      this.phase === 'enter' ||
+      this.phase === 'leave' ||
+      this.phase === 'watch'
+    ) {
+      return 'walk'
+    }
+    return 'idle'
+  }
+
+  private syncBadge(pose: NpcPose) {
+    const show = pose === 'sit' || pose === 'sleep'
+    if (!show) {
+      if (this.badge) this.badge.visible = false
+      return
+    }
+    const text = pose === 'sleep' ? (isFeminine(this.style) ? 'endormie' : 'endormi') : isFeminine(this.style) ? 'assise' : 'assis'
+    if (!this.badge || this.badge.userData.caption !== text) {
+      if (this.badge) this.badge.removeFromParent()
+      this.badge = makeCaption(text)
+      this.badge.userData.caption = text
+      this.mesh.parent?.add(this.badge)
+    }
+    this.badge.visible = true
+    const lift = pose === 'sleep' ? 1.15 : 2.35
+    this.badge.position.set(this.mesh.position.x, this.mesh.position.y + lift, this.mesh.position.z)
   }
 
   private tickDrives(dt: number) {
-    this.drives.hunger = Math.min(1, this.drives.hunger + dt * 0.014)
-    this.drives.thirst = Math.min(1, this.drives.thirst + dt * 0.018)
+    this.drives.hunger = Math.min(1, this.drives.hunger + dt * 0.018)
+    this.drives.thirst = Math.min(1, this.drives.thirst + dt * 0.02)
     this.drives.fatigue = Math.min(1, this.drives.fatigue + dt * 0.01)
     this.drives.sociability = Math.min(1, this.drives.sociability + dt * 0.01)
     this.drives.workNeed = Math.min(1, this.drives.workNeed + dt * 0.016)
@@ -216,6 +321,7 @@ export class NpcAgent {
       'feed_chickens',
       'move_barrel',
       'rest',
+      'sleep_home',
       'empty_stall',
       'browse_market',
     ]
@@ -301,21 +407,42 @@ export class NpcAgent {
       })
     }
 
-    // Tired baker (or anyone exhausted)
-    if (this.drives.fatigue > 0.6) {
-      const spot = anchors.restSpots[Math.floor(Math.random() * anchors.restSpots.length)]
+    // Very tired → own house. Moderately tired → sit on a bench.
+    if (this.drives.fatigue >= 0.72) {
+      candidates.push({
+        problem: 'sleep_home',
+        score: 2.4 + this.drives.fatigue,
+        target: this.home.door.clone(),
+      })
+    } else if (this.drives.fatigue >= 0.46) {
+      let spot = anchors.restSpots[0]
+      let bestD = Infinity
+      for (const s of anchors.restSpots) {
+        const d = s.distanceTo(this.position)
+        if (d < bestD) {
+          bestD = d
+          spot = s
+        }
+      }
       candidates.push({
         problem: 'rest',
-        score: this.drives.fatigue * 1.15 + (this.occupation === 'baker' ? 0.25 : 0),
+        score: 1.22 + this.drives.fatigue * 0.35,
         target: spot.clone(),
       })
     }
 
     if (this.drives.hunger > 0.55) {
+      const bread = market.stalls.bakery.amount > 0
+      const veg = market.stalls.produce.amount > 0
+      const target = bread
+        ? anchors.stalls.bakery.clone()
+        : veg
+          ? anchors.stalls.produce.clone()
+          : anchors.stalls.bakery.clone()
       candidates.push({
         problem: 'browse_market',
-        score: this.drives.hunger * 1.1,
-        target: anchors.stalls.bakery.clone(),
+        score: (bread || veg ? 1.35 : 0.45) + this.drives.hunger,
+        target,
       })
     }
     if (this.drives.sociability > 0.65) {
@@ -343,12 +470,14 @@ export class NpcAgent {
         target: anchors.blacksmith.clone(),
       })
     }
-    if (this.occupation === 'merchant' && this.drives.workNeed > 0.4) {
-      const stall = market.isLow('produce') ? anchors.stalls.produce : anchors.stalls.bakery
+    if (
+      this.occupation === 'merchant' &&
+      (market.stalls.produce.amount <= 8 || this.drives.workNeed > 0.4)
+    ) {
       candidates.push({
-        problem: 'browse_market',
-        score: 0.7 + this.drives.workNeed * 0.5,
-        target: stall.clone(),
+        problem: 'restock_produce',
+        score: 0.85 + this.drives.workNeed,
+        target: anchors.stalls.produce.clone(),
       })
     }
     if (this.occupation === 'cart_driver') {
@@ -437,6 +566,14 @@ export class NpcAgent {
   ) {
     const intent = this.intent!
 
+    if (
+      intent.problem === 'sleep_home' &&
+      (this.phase === 'enter' || this.phase === 'sleep' || this.phase === 'leave')
+    ) {
+      this.pursueHome(dt, time, market, log, extras, anchors)
+      return
+    }
+
     if (this.phase === 'watch' && intent.watching) {
       const peer = intent.watching
       intent.target.copy(peer.position)
@@ -504,8 +641,31 @@ export class NpcAgent {
     if (this.phase === 'move') {
       const arrived = this.moveToward(intent.target, dt)
       if (arrived) {
+        if (intent.problem === 'sleep_home') {
+          this.phase = 'enter'
+          this.sleepStage = 'enter'
+          this.actTimer = 1.15
+          this.enterFrom.copy(this.mesh.position)
+          const chez = isFeminine(this.style) ? 'elle' : 'lui'
+          log({
+            kind: 'action',
+            text: `${this.name} ouvre sa porte et rentre chez ${chez}`,
+          })
+          return
+        }
         this.phase = intent.problem === 'socialize' ? 'talk' : 'act'
-        this.actTimer = intent.problem === 'drive_cart' ? 12 : 2.0 + Math.random() * 1.2
+        this.actTimer =
+          intent.problem === 'drive_cart' ? 12 : intent.problem === 'rest' ? 4.8 : 2.0 + Math.random() * 1.2
+        if (intent.problem === 'rest') {
+          this.mesh.position.x = intent.target.x
+          this.mesh.position.z = intent.target.z
+          this.mesh.rotation.y = Math.atan2(-intent.target.x, -intent.target.z)
+          const fem = isFeminine(this.style)
+          log({
+            kind: 'action',
+            text: `${this.name} s'assoit sur un banc, ${fem ? 'fatiguée' : 'fatigué'}`,
+          })
+        }
         if (intent.problem === 'move_barrel') {
           const helper = nearestPeer(this, peers, 10)
           if (helper) {
@@ -613,9 +773,70 @@ export class NpcAgent {
       if (intent.problem === 'drive_cart' && extras.cartRig) {
         this.driveCart(extras.cartRig)
       }
+      if (intent.problem === 'rest') {
+        this.drives.fatigue = Math.max(0.14, this.drives.fatigue - dt * 0.055)
+      }
       if (this.actTimer <= 0) {
         this.completeIntent(time, market, log, extras, anchors)
       }
+    }
+  }
+
+  private pursueHome(
+    dt: number,
+    time: number,
+    market: Market,
+    log: (e: Omit<LifeEvent, 'time'>) => void,
+    extras: {
+      chickenHunger: number
+      feedChickens: () => void
+      cartRig: THREE.Object3D | null
+      barrelMoved: { value: boolean }
+    },
+    anchors: TownAnchors,
+  ) {
+    const home = this.home
+    const fem = isFeminine(this.style)
+    if (this.phase === 'enter') {
+      const dur = 1.15
+      const k = 1 - Math.max(this.actTimer, 0) / dur
+      home.setOpen(Math.min(1, k * 1.25))
+      this.mesh.position.lerpVectors(this.enterFrom, home.bed, Math.min(1, k))
+      this.actTimer -= dt
+      if (this.actTimer <= 0) {
+        this.mesh.position.copy(home.bed)
+        home.setOpen(1)
+        this.phase = 'sleep'
+        this.sleepStage = 'asleep'
+        log({
+          kind: 'action',
+          text: `${this.name} s'endort ${fem ? 'chez elle' : 'chez lui'}`,
+        })
+      }
+      return
+    }
+    if (this.phase === 'sleep') {
+      this.mesh.position.copy(home.bed)
+      this.drives.fatigue = Math.max(0.12, this.drives.fatigue - dt * 0.11)
+      if (this.drives.fatigue <= 0.2) {
+        this.phase = 'leave'
+        this.sleepStage = 'leave'
+        this.actTimer = 1.3
+        this.enterFrom.copy(this.mesh.position)
+      }
+      return
+    }
+    const dur = 1.3
+    const k = 1 - Math.max(this.actTimer, 0) / dur
+    this.mesh.position.lerpVectors(this.enterFrom, home.door, Math.min(1, k))
+    home.setOpen(1 - Math.min(1, k))
+    this.actTimer -= dt
+    if (this.actTimer <= 0) {
+      this.mesh.position.copy(home.door)
+      this.mesh.position.y = 0
+      home.setOpen(0)
+      this.sleepStage = 'none'
+      this.completeIntent(time, market, log, extras, anchors)
     }
   }
 
@@ -664,14 +885,39 @@ export class NpcAgent {
         log({ kind: 'economy', text: `${this.name} forge ${added} outils` })
         break
       }
+      case 'restock_produce': {
+        const added = market.restock('produce', 4)
+        this.drives.workNeed = Math.max(0, this.drives.workNeed - 0.5)
+        log({ kind: 'economy', text: `${this.name} dépose ${added} paniers de légumes au marché` })
+        break
+      }
       case 'browse_market': {
-        const stall: 'bakery' | 'produce' = market.stalls.bakery.amount > 0 ? 'bakery' : 'produce'
-        if (market.browse(stall, 1)) {
-          this.drives.hunger = Math.max(0, this.drives.hunger - 0.4)
-          log({ kind: 'action', text: `${this.name} achète aux étals` })
+        const bread = market.stalls.bakery.amount
+        const veg = market.stalls.produce.amount
+        if (bread <= 0 && !this.memory.knows('empty_stall')) {
+          this.memory.remember({
+            problem: 'empty_stall',
+            ...SOLUTION_RECIPES.empty_stall,
+            learnedAt: time,
+            successCount: 1,
+            origin: 'discovery',
+          })
+          this.noteLearn('empty_stall', 'discovery', time, log)
+        }
+        if (bread > 0 && market.browse('bakery', 1)) {
+          this.drives.hunger = Math.max(0, this.drives.hunger - 0.48)
+          log({ kind: 'action', text: `${this.name} mange un pain de la boulangerie` })
+        } else if (veg > 0 && market.browse('produce', 1)) {
+          this.drives.hunger = Math.max(0, this.drives.hunger - 0.42)
+          log({
+            kind: 'action',
+            text:
+              bread <= 0
+                ? `${this.name} trouve le pain épuisé et mange des légumes du marché`
+                : `${this.name} mange des légumes du marché`,
+          })
         } else {
-          log({ kind: 'action', text: `${this.name} trouve l’étal vide…` })
-          // Convert to empty_stall discovery next think
+          log({ kind: 'action', text: `${this.name} a faim — les étals sont vides` })
           if (!this.memory.knows('empty_stall')) {
             this.memory.remember({
               problem: 'empty_stall',
@@ -717,13 +963,15 @@ export class NpcAgent {
         log({ kind: 'help', text: `${this.name} a déplacé le tonneau lourd` })
         break
       case 'rest':
-        this.drives.fatigue = Math.max(0, this.drives.fatigue - 0.65)
         log({
           kind: 'action',
-          text:
-            this.occupation === 'baker'
-              ? `${this.name} (boulangère fatiguée) se repose sur la place`
-              : `${this.name} se repose sur la place`,
+          text: `${this.name} se relève, ${isFeminine(this.style) ? 'reposée' : 'reposé'}`,
+        })
+        break
+      case 'sleep_home':
+        log({
+          kind: 'action',
+          text: `${this.name} se réveille et sort de chez ${isFeminine(this.style) ? 'elle' : 'lui'}`,
         })
         break
       case 'socialize':
@@ -845,6 +1093,10 @@ function targetFor(
       return anchors.blacksmith.clone()
     case 'rest':
       return anchors.restSpots[0].clone()
+    case 'sleep_home':
+      return self.home.door.clone()
+    case 'restock_produce':
+      return anchors.stalls.produce.clone()
     case 'browse_market':
       return market.stalls.bakery.amount > 0
         ? anchors.stalls.bakery.clone()
@@ -885,74 +1137,131 @@ function occupationKnows(occ: Occupation, problem: ProblemKind): boolean {
   if (occ === 'baker' && problem === 'restock_bread') return true
   if (occ === 'blacksmith' && problem === 'tend_forge') return true
   if (occ === 'cart_driver' && problem === 'drive_cart') return true
+  if (occ === 'merchant' && problem === 'restock_produce') return true
   return false
 }
 
-export function createTownsfolk(scene: THREE.Scene, anchors: TownAnchors): NpcAgent[] {
+function makeCaption(text: string) {
+  const canvas = document.createElement('canvas')
+  canvas.width = 256
+  canvas.height = 64
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = 'rgba(26, 24, 20, 0.78)'
+  ctx.fillRect(0, 8, 256, 48)
+  ctx.strokeStyle = 'rgba(196, 163, 90, 0.9)'
+  ctx.lineWidth = 3
+  ctx.strokeRect(2, 10, 252, 44)
+  ctx.fillStyle = '#f0e6d0'
+  ctx.font = '28px Palatino, Georgia, serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, 128, 32)
+  const map = new THREE.CanvasTexture(canvas)
+  const sprite = new THREE.Sprite(
+    new THREE.SpriteMaterial({ map, transparent: true, depthTest: false }),
+  )
+  sprite.scale.set(1.4, 0.35, 1)
+  sprite.renderOrder = 12
+  return sprite
+}
+
+export function createTownsfolk(
+  scene: THREE.Scene,
+  anchors: TownAnchors,
+  homes: NpcHome[],
+): NpcAgent[] {
   const configs: AgentConfig[] = [
     {
       id: 'baker-1',
       name: 'Marta',
       occupation: 'baker',
       style: 'feminine',
+      homeId: 'bakery',
       position: anchors.bakery.clone(),
-      // Tired baker — concrete problem
-      drives: { fatigue: 0.82, workNeed: 0.55, thirst: 0.25 },
+      // Exhausted at dawn — she goes home to sleep, then bakes.
+      drives: { fatigue: 0.9, workNeed: 0.62, thirst: 0.22, hunger: 0.28, sociability: 0.2 },
     },
     {
       id: 'smith-1',
       name: 'Jonas',
       occupation: 'blacksmith',
       style: 'masculine',
+      homeId: 'smith',
       position: anchors.blacksmith.clone(),
-      drives: { workNeed: 0.5 },
+      drives: { workNeed: 0.72, fatigue: 0.18, hunger: 0.3, thirst: 0.24 },
     },
     {
       id: 'merchant-1',
       name: 'Elise',
       occupation: 'merchant',
       style: 'feminine',
-      position: anchors.stalls.produce.clone(),
-      drives: { hunger: 0.5, workNeed: 0.45 },
+      homeId: 'houseA',
+      position: new THREE.Vector3(1.4, 0, 4.2),
+      drives: { workNeed: 0.7, hunger: 0.32, fatigue: 0.2, thirst: 0.28 },
     },
     {
       id: 'driver-1',
       name: 'Hugo',
       occupation: 'cart_driver',
       style: 'masculine',
+      homeId: 'houseB',
       position: anchors.cartPath[0].clone(),
+      drives: { fatigue: 0.12, thirst: 0.2, hunger: 0.24, workNeed: 0.35 },
     },
     {
       id: 'town-1',
       name: 'Claire',
       occupation: 'townsfolk',
       style: 'feminine',
-      position: new THREE.Vector3(-2, 0, 5),
-      // Will learn fountain by discovery or watching Anne
-      drives: { thirst: 0.72, hunger: 0.4 },
+      homeId: 'houseD',
+      position: new THREE.Vector3(-0.4, 0, 3.4),
+      // Hungry — bread stall is empty, so she eats market vegetables and notices.
+      drives: { hunger: 0.84, thirst: 0.3, fatigue: 0.16, workNeed: 0.2 },
     },
     {
       id: 'town-2',
       name: 'Pierre',
       occupation: 'townsfolk',
       style: 'masculine',
-      position: new THREE.Vector3(2.5, 0, 4),
-      // Barrel + chickens helper
-      drives: { workNeed: 0.7, thirst: 0.35 },
+      homeId: 'houseC',
+      position: new THREE.Vector3(2.2, 0, 4.4),
+      // Moderately tired — sits, does not yet go home.
+      drives: { fatigue: 0.54, hunger: 0.22, thirst: 0.2, workNeed: 0.22, sociability: 0.25 },
     },
     {
       id: 'town-3',
       name: 'Anne',
       occupation: 'townsfolk',
       style: 'feminine',
-      position: new THREE.Vector3(1, 0, 7),
-      // Very thirsty — likely first fountain discovery
-      drives: { thirst: 0.88, hunger: 0.35 },
+      homeId: 'houseE',
+      position: new THREE.Vector3(0.6, 0, 6.6),
+      // Very thirsty — fountain, as at dawn.
+      drives: { thirst: 0.9, hunger: 0.26, fatigue: 0.18, workNeed: 0.2 },
+    },
+    {
+      id: 'child-boy',
+      name: 'Luc',
+      occupation: 'townsfolk',
+      style: 'boy',
+      homeId: 'houseF',
+      position: new THREE.Vector3(-1.8, 0, 5.6),
+      drives: { workNeed: 0.78, hunger: 0.28, thirst: 0.24, fatigue: 0.16 },
+    },
+    {
+      id: 'child-girl',
+      name: 'Jeanne',
+      occupation: 'townsfolk',
+      style: 'girl',
+      homeId: 'houseG',
+      position: new THREE.Vector3(2.1, 0, 7.2),
+      drives: { hunger: 0.34, thirst: 0.3, fatigue: 0.18, sociability: 0.4, workNeed: 0.16 },
     },
   ]
 
   return configs.map((cfg) => {
-    const agent = new NpcAgent(cfg)
+    const home = homes.find((h) => h.id === cfg.homeId)
+    if (!home) throw new Error(`Maison manquante pour ${cfg.name} (${cfg.homeId})`)
+    const agent = new NpcAgent(cfg, home)
     scene.add(agent.mesh)
     return agent
   })

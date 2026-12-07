@@ -7,6 +7,7 @@ import { Market } from './economy/market'
 import { createTownsfolk, type LifeEvent } from './npc/agent'
 import { LearningLedger } from './npc/memory'
 import { ChickenFlock } from './animals/chickens'
+import { TownDonkey } from './animals/donkey'
 import { Hud, createStartOverlay } from './ui/hud'
 import {
   makeHunyuanGable,
@@ -62,17 +63,21 @@ scene.add(bounce)
 
 const town = buildTown(scene)
 const market = new Market()
-// Concrete problem: empty bakery stall at dawn
+// Concrete dawn problems: empty bread stall, vegetables still for sale, tools low.
 market.stalls.bakery.amount = 0
+market.stalls.produce.amount = 6
+market.stalls.blacksmith.amount = 3
 
 const ledger = new LearningLedger()
-const agents = createTownsfolk(scene, town.anchors)
+const agents = createTownsfolk(scene, town.anchors, town.homes)
 for (const agent of agents) {
   agent.setCollision(town.collision)
   agent.setLedger(ledger)
 }
 
 const chickens = new ChickenFlock(town.anchors.chickenArea, 5)
+const donkey = new TownDonkey(town.collision, 1.6, 10.4)
+scene.add(donkey.group)
 // Concrete problem: hungry chickens
 chickens.hunger = 0.85
 chickens.setCollision(town.collision)
@@ -94,6 +99,7 @@ controls.collision = town.collision
 const hud = new Hud(document.body)
 hud.bindLedger(ledger)
 hud.syncMarket(market)
+hud.syncNeeds(agents.map((agent) => agent.needRow()))
 market.onChange(() => hud.syncMarket(market))
 
 const eventLog = (partial: Omit<LifeEvent, 'time'>) => {
@@ -101,6 +107,7 @@ const eventLog = (partial: Omit<LifeEvent, 'time'>) => {
 }
 
 createStartOverlay(document.body, () => {
+  running = true
   controls.requestLock()
   eventLog({
     kind: 'action',
@@ -119,6 +126,7 @@ window.addEventListener('resize', () => {
 })
 
 const clock = new THREE.Clock()
+let running = false
 
 function animateSmoke(t: number) {
   for (let i = 0; i < town.smokePuffs.length; i++) {
@@ -135,16 +143,17 @@ function animateSmoke(t: number) {
   }
 }
 
-function tick() {
-  const dt = Math.min(clock.getDelta(), 0.05)
-  const t = clock.elapsedTime
-
+function stepSim(dt: number, t: number) {
   controls.update(dt)
   hud.setLocked(controls.isLocked)
   animateSmoke(t)
-  chickens.update(dt)
+  if (running) {
+    chickens.update(dt)
+    donkey.update(dt)
+    hud.syncNeeds(agents.map((agent) => agent.needRow()))
+  }
 
-  if (barrelMoved.value && heavyBarrel) {
+  if (running && barrelMoved.value && heavyBarrel) {
     heavyBarrel.position.lerp(new THREE.Vector3(5.2, 0.35, 1.0), 1 - Math.pow(0.05, dt))
     if (heavyBarrelCollider && heavyBarrelCollider.kind === 'circle') {
       heavyBarrelCollider.x = heavyBarrel.position.x
@@ -153,15 +162,17 @@ function tick() {
   }
 
   // Cart follows a street loop around the fountain; never lerps through solids
-  cartNav?.update(dt)
+  if (running) cartNav?.update(dt)
 
-  for (const agent of agents) {
-    agent.update(dt, t, town.anchors, market, agents, eventLog, {
-      chickenHunger: chickens.hunger,
-      feedChickens: () => chickens.feed(),
-      cartRig,
-      barrelMoved,
-    })
+  if (running) {
+    for (const agent of agents) {
+      agent.update(dt, t, town.anchors, market, agents, eventLog, {
+        chickenHunger: chickens.hunger,
+        feedChickens: () => chickens.feed(),
+        cartRig,
+        barrelMoved,
+      })
+    }
   }
 
   if (controls.isLocked && camera.position.y < 2.2) {
@@ -169,6 +180,11 @@ function tick() {
   }
 
   renderer.render(scene, camera)
+}
+
+function tick() {
+  const dt = Math.min(clock.getDelta(), 0.05)
+  stepSim(dt, clock.elapsedTime)
   requestAnimationFrame(tick)
 }
 
@@ -180,9 +196,10 @@ async function bootHunyuan() {
     }
     applyHunyuanFacades(town.root, makeHunyuanWall, makeHunyuanGable)
     chickens.mountHunyuan()
+    donkey.mountHunyuan()
     eventLog({
       kind: 'action',
-      text: 'Modèles Hunyuan chargés — habitants, poules et façades colombages.',
+      text: 'Figurants chargés — habitants, enfants, poules, âne et façades.',
     })
   } catch (err) {
     console.error('Hunyuan load failed; keeping procedural visuals', err)

@@ -95,6 +95,90 @@ canvas {
   background: rgba(92, 64, 48, 0.4);
 }
 
+#hud .needs {
+  position: absolute;
+  top: 6.6rem;
+  left: 1.25rem;
+  font-size: 0.74rem;
+  line-height: 1.3;
+  min-width: 15.5rem;
+  max-width: 18rem;
+  max-height: 58vh;
+  overflow: hidden;
+}
+
+#hud .needs h2 {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+  margin-bottom: 0.25rem;
+}
+
+#hud .needs .legend {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  color: rgba(232, 220, 196, 0.7);
+  font-size: 0.68rem;
+  margin-bottom: 0.35rem;
+}
+
+#hud .needs .legend i,
+#hud .need i {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.38rem;
+  background: var(--c, rgba(255, 255, 255, 0.2));
+  vertical-align: middle;
+}
+
+#hud .needs .legend i.h,
+#hud .need i.h { --c: #c4a35a; }
+#hud .needs .legend i.t,
+#hud .need i.t { --c: #7aa0b0; }
+#hud .needs .legend i.f,
+#hud .need i.f { --c: #b07a62; }
+
+#hud .need {
+  display: grid;
+  grid-template-columns: 4.4rem 1fr auto;
+  gap: 0.12rem 0.35rem;
+  align-items: center;
+  margin-top: 0.28rem;
+  color: rgba(232, 220, 196, 0.9);
+}
+
+#hud .need .nm {
+  font-weight: 600;
+}
+
+#hud .need .st {
+  color: rgba(232, 220, 196, 0.72);
+  font-size: 0.68rem;
+}
+
+#hud .need .bars {
+  display: flex;
+  gap: 0.22rem;
+}
+
+#hud .need .bars i {
+  position: relative;
+  width: 1.7rem;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+#hud .need .bars i::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: var(--v);
+  background: var(--c);
+}
+
 #hud .economy {
   position: absolute;
   top: 1.25rem;

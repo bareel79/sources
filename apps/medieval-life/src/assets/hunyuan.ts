@@ -4,13 +4,29 @@ import type { NpcStyle } from '../npc/visuals'
 
 const loader = new GLTFLoader()
 
-/** Hunyuan v2 — full-body figures / solid wall volumes (no gray backdrop cards). */
+/**
+ * Cast GLBs (copied into the app; store originals stay put).
+ * People are Y-up and about 2 m in file space. The donkey's nose-to-tail axis is Z.
+ */
 export const HUNYUAN = {
-  townsman: '/models/hunyuan/townsman-v2.glb',
-  townswoman: '/models/hunyuan/townswoman-v2.glb',
+  woman: '/models/hunyuan/cast-woman.glb',
+  man: '/models/hunyuan/cast-man.glb',
+  boy: '/models/hunyuan/cast-boy.glb',
+  girl: '/models/hunyuan/cast-girl.glb',
   wall: '/models/hunyuan/half-timber-wall-v2.glb',
   gable: '/models/hunyuan/half-timber-gable-v2.glb',
-  chicken: '/models/hunyuan/chicken.glb',
+  chicken: '/models/hunyuan/cast-chicken.glb',
+  donkey: '/models/hunyuan/cast-donkey.glb',
+} as const
+
+/** World heights. Children are shorter; donkey full height puts the withers near 1.1 m. */
+const CAST_HEIGHT = {
+  woman: 1.66,
+  man: 1.73,
+  girl: 1.22,
+  boy: 1.3,
+  /** Ear-tip height. Model Y is 1.63; withers sit near 72% of that, so 1.52 m → shoulder ≈ 1.1 m. */
+  donkey: 1.52,
 } as const
 
 /** height = desired world Y height in metres. Feet end up on y = 0. */
@@ -34,8 +50,8 @@ export async function loadHunyuanByLength(url: string, length: number) {
   const size = box.getSize(new THREE.Vector3())
   const scale = length / Math.max(size.x, 1e-4)
   root.scale.setScalar(scale)
-  // Length was along X; face flock forward (+Z)
-  root.rotation.y = Math.PI / 2
+  // Length is along X. Ry(-90°) brings +X (beak) onto local +Z so the flock faces travel.
+  root.rotation.y = -Math.PI / 2
   root.updateMatrixWorld(true)
   const box2 = new THREE.Box3().setFromObject(root)
   const center = box2.getCenter(new THREE.Vector3())
@@ -76,23 +92,30 @@ type CacheKey = keyof typeof HUNYUAN
 
 const prototypes = new Map<CacheKey, THREE.Group>()
 
-export async function preloadHunyuan(): Promise<void> {
-  if (prototypes.size >= 5) return
+let preloadTask: Promise<void> | null = null
 
-  // Full-body v2 figures — uniform height scale only (no slab/waist hacks)
-  prototypes.set('townsman', await loadHunyuan(HUNYUAN.townsman, 1.7))
-  prototypes.set('townswoman', await loadHunyuan(HUNYUAN.townswoman, 1.65))
+export function preloadHunyuan(): Promise<void> {
+  if (prototypes.size >= 8) return Promise.resolve()
+  if (preloadTask) return preloadTask
+  preloadTask = (async () => {
+    prototypes.set('woman', await loadHunyuan(HUNYUAN.woman, CAST_HEIGHT.woman))
+    prototypes.set('man', await loadHunyuan(HUNYUAN.man, CAST_HEIGHT.man))
+    prototypes.set('girl', await loadHunyuan(HUNYUAN.girl, CAST_HEIGHT.girl))
+    prototypes.set('boy', await loadHunyuan(HUNYUAN.boy, CAST_HEIGHT.boy))
 
-  // Wall: height-normalized reference; makeHunyuanWall re-fits per house
-  prototypes.set('wall', await loadHunyuan(HUNYUAN.wall, 4.0))
+    // Wall: height-normalized reference; makeHunyuanWall re-fits per house
+    prototypes.set('wall', await loadHunyuan(HUNYUAN.wall, 4.0))
 
-  // Gable: keep native proportions; makeHunyuanGable scales by matching wall X
-  const gableGltf = await loader.loadAsync(HUNYUAN.gable)
-  enableShadows(gableGltf.scene)
-  prototypes.set('gable', gableGltf.scene)
+    // Gable: keep native proportions; makeHunyuanGable scales by matching wall X
+    const gableGltf = await loader.loadAsync(HUNYUAN.gable)
+    enableShadows(gableGltf.scene)
+    prototypes.set('gable', gableGltf.scene)
 
-  // Hen ~0.40 m long, feet on cobbles (integration.md)
-  prototypes.set('chicken', await loadHunyuanByLength(HUNYUAN.chicken, 0.4))
+    // Hen ~0.40 m long (body axis is X), feet on the cobbles
+    prototypes.set('chicken', await loadHunyuanByLength(HUNYUAN.chicken, 0.4))
+    prototypes.set('donkey', await loadHunyuan(HUNYUAN.donkey, CAST_HEIGHT.donkey))
+  })()
+  return preloadTask
 }
 
 export function makeHunyuanChicken(): THREE.Group {
@@ -165,7 +188,7 @@ function buildProceduralRig(body: THREE.Group, style: NpcStyle): HunyuanWalkRig 
   const midX = (box.min.x + box.max.x) * 0.5
   const height = Math.max(size.y, 1e-4)
   // Dresses keep more skirt on the torso; men show clearer leg swing
-  const hipFrac = style === 'feminine' ? 0.42 : 0.48
+  const hipFrac = style === 'masculine' || style === 'boy' ? 0.48 : 0.42
   const shoulderFrac = 0.7
   const armTopFrac = 0.92
   const armOut = size.x * 0.18
@@ -284,7 +307,20 @@ function buildProceduralRig(body: THREE.Group, style: NpcStyle): HunyuanWalkRig 
   return { body, torso, legL, legR, armL, armR }
 }
 
-/** Attach Hunyuan character under an NPC root (AI facing stays on the root). */
+function castKey(style: NpcStyle): 'woman' | 'man' | 'girl' | 'boy' {
+  if (style === 'boy') return 'boy'
+  if (style === 'girl') return 'girl'
+  if (style === 'masculine') return 'man'
+  return 'woman'
+}
+
+export function makeHunyuanDonkey(): THREE.Group {
+  const donkey = cloneProto('donkey')
+  donkey.name = 'hunyuan-donkey'
+  return donkey
+}
+
+/** Attach a cast GLB under an NPC root (AI facing stays on the root). */
 export function mountHunyuanCharacter(root: THREE.Group, style: NpcStyle) {
   while (root.children.length) root.remove(root.children[0])
   delete root.userData.armL
@@ -292,9 +328,9 @@ export function mountHunyuanCharacter(root: THREE.Group, style: NpcStyle) {
   delete root.userData.legL
   delete root.userData.legR
   delete root.userData.hunyuanRig
+  root.scale.set(1, 1, 1)
 
-  const key: CacheKey = style === 'feminine' ? 'townswoman' : 'townsman'
-  const body = cloneProto(key)
+  const body = cloneProto(castKey(style))
   body.name = 'hunyuan-body'
   body.userData.baseY = body.position.y
   const rig = buildProceduralRig(body, style)
