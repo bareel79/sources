@@ -317,6 +317,7 @@ function castKey(style: NpcStyle): 'woman' | 'man' | 'girl' | 'boy' {
 export function makeHunyuanDonkey(): THREE.Group {
   const donkey = cloneProto('donkey')
   donkey.name = 'hunyuan-donkey'
+  if (donkey.userData.baseY == null) donkey.userData.baseY = donkey.position.y
   return donkey
 }
 
