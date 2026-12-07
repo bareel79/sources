@@ -1,5 +1,5 @@
 import type { Market } from '../economy/market'
-import type { LifeEvent } from '../npc/agent'
+import type { LifeEvent, NeedRow } from '../npc/agent'
 import {
   originLabel,
   type LearningLedger,
@@ -9,6 +9,7 @@ import {
 export class Hud {
   readonly root: HTMLDivElement
   private economyEl: HTMLDivElement
+  private needsEl: HTMLDivElement
   private logEl: HTMLDivElement
   private learnEl: HTMLDivElement
   private hintEl: HTMLDivElement
@@ -22,6 +23,11 @@ export class Hud {
       <div class="panel brand">
         <h1>Medieval Life</h1>
         <p>Ville autonome — observe les métiers, l’économie et l’apprentissage façon Norns.</p>
+      </div>
+      <div class="panel needs">
+        <h2>Besoins</h2>
+        <p class="legend"><i class="h"></i> Faim <i class="t"></i> Soif <i class="f"></i> Fatigue</p>
+        <div class="need-rows"></div>
       </div>
       <div class="panel economy">
         <h2>Économie locale</h2>
@@ -37,6 +43,7 @@ export class Hud {
     `
     parent.appendChild(this.root)
     this.economyEl = this.root.querySelector('.economy .rows') as HTMLDivElement
+    this.needsEl = this.root.querySelector('.needs .need-rows') as HTMLDivElement
     this.logEl = this.root.querySelector('.log') as HTMLDivElement
     this.learnEl = this.root.querySelector('.learning') as HTMLDivElement
     this.hintEl = this.root.querySelector('.hint') as HTMLDivElement
@@ -50,6 +57,22 @@ export class Hud {
 
   setLocked(locked: boolean) {
     this.hintEl.style.opacity = locked ? '0.35' : '1'
+  }
+
+  syncNeeds(rows: NeedRow[]) {
+    this.needsEl.innerHTML = rows
+      .map((row) => {
+        return `<div class="need">
+          <span class="nm">${row.name}</span>
+          <span class="st">${row.state}</span>
+          <span class="bars">
+            <i class="h" style="--v:${pct(row.hunger)}"></i>
+            <i class="t" style="--v:${pct(row.thirst)}"></i>
+            <i class="f" style="--v:${pct(row.fatigue)}"></i>
+          </span>
+        </div>`
+      })
+      .join('')
   }
 
   syncMarket(market: Market) {
@@ -81,6 +104,10 @@ export class Hud {
     this.entries = this.entries.slice(0, 6)
     this.logEl.innerHTML = this.entries.join('')
   }
+}
+
+function pct(value: number) {
+  return `${Math.round(Math.max(0, Math.min(1, value)) * 100)}%`
 }
 
 function renderLearnRow(r: LearnRecord): string {

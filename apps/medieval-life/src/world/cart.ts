@@ -7,7 +7,7 @@ export const CART_HALF_D = 1.0
 /**
  * Clearance radius for cart center vs solids.
  * Fountain is r≈2.75 → keep centers ≥ ~5.5 from plaza origin.
- * Path stays outside stalls (x≈±5.5) by using |x|≈7.5 on the sides.
+ * Path stays inside |x|≈7.5. Wing stalls sit further out (x≈±10).
  */
 export const CART_RADIUS = 1.85
 

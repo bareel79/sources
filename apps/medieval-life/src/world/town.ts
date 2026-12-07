@@ -19,9 +19,20 @@ export interface TownAnchors {
   plaza: THREE.Vector3
 }
 
+/** One dwelling per NPC. Door and bed are world-space points outside the house collider. */
+export interface NpcHome {
+  id: string
+  door: THREE.Vector3
+  bed: THREE.Vector3
+  /** Yaw that lays the body along the facade when rotation.x is a right angle. */
+  lieYaw: number
+  setOpen: (amount: number) => void
+}
+
 export interface BuiltTown {
   root: THREE.Group
   anchors: TownAnchors
+  homes: NpcHome[]
   smokePuffs: THREE.Mesh[]
   hangingSigns: THREE.Group[]
   collision: CollisionWorld
@@ -120,13 +131,28 @@ function addStoneCourses(group: THREE.Group, w: number, baseH: number, d: number
   for (let i = 0; i < n; i++) {
     const y = courseH * (i + 0.5)
     const inset = i % 2 === 0 ? 0.04 : 0.0
-    group.add(
-      box(w + 0.12 - inset, courseH * 0.85, 0.08, materials.stoneDark, 0, y, d / 2 + 0.06),
-    )
+    // Leave the doorway clear so the front courses don't stripe across the opening.
+    const gap = 0.64
+    const seg = (w + 0.12 - inset) / 2 - gap
+    const cx = gap + seg / 2
+    group.add(box(seg, courseH * 0.85, 0.08, materials.stoneDark, cx, y, d / 2 + 0.06))
+    group.add(box(seg, courseH * 0.85, 0.08, materials.stoneDark, -cx, y, d / 2 + 0.06))
     group.add(
       box(w + 0.12 - inset, courseH * 0.85, 0.08, materials.stonePlain, 0, y, -d / 2 - 0.06),
     )
   }
+}
+
+/** Wood floor, side walls, and a back wall in the doorway recess. */
+function addInteriorRoom(group: THREE.Group, zFront: number, zBack: number) {
+  const depth = zFront - zBack - 0.12
+  const z = (zBack + zFront) / 2 - 0.02
+  const wallMat = mat(0x6a5344, { rough: 0.95 })
+  group.add(box(2.0, 0.08, depth, materials.wood, 0, 0.05, z))
+  group.add(box(0.08, 1.55, depth, wallMat, 0.98, 0.82, z))
+  group.add(box(0.08, 1.55, depth, wallMat, -0.98, 0.82, z))
+  group.add(box(2.02, 1.55, 0.1, wallMat, 0, 0.82, zBack + 0.08))
+  group.add(box(2.02, 0.08, depth, materials.woodPlain, 0, 1.58, z))
 }
 
 function halfTimberHouse(
@@ -143,7 +169,21 @@ function halfTimberHouse(
   const upperD = d + jetty
 
   if (baseH > 0) {
-    group.add(box(w + 0.12, baseH, d + 0.12, materials.stone, 0, baseH / 2, 0))
+    // Solid stone everywhere except a room behind the door, so a sleeper is indoors.
+    const stoneW = w + 0.12
+    const stoneD = d + 0.12
+    const zB = -stoneD / 2
+    const zF = stoneD / 2
+    const zR = zF - 1.9
+    const rearD = Math.max(0.4, zR - zB)
+    group.add(box(stoneW, baseH, rearD, materials.stone, 0, baseH / 2, (zB + zR) / 2))
+    const sideD = Math.max(0.3, zF - zR)
+    const sideW = stoneW / 2 - 1.05
+    const sideCx = 1.05 + sideW / 2
+    const sideZ = (zR + zF) / 2
+    group.add(box(sideW, baseH, sideD, materials.stone, sideCx, baseH / 2, sideZ))
+    group.add(box(sideW, baseH, sideD, materials.stone, -sideCx, baseH / 2, sideZ))
+    addInteriorRoom(group, zF, zR)
     addStoneCourses(group, w, baseH, d)
     group.add(box(w + 0.32, 0.18, d + 0.32, materials.stoneDark, 0, baseH + 0.02, 0))
     // Quoins
@@ -235,16 +275,39 @@ function halfTimberHouse(
   group.add(cylinder(0.08, 0.1, 0.25, materials.stoneDark, upperW * 0.28 - 0.12, h + 2.2, -upperD * 0.1, 8))
   group.add(cylinder(0.08, 0.1, 0.25, materials.stoneDark, upperW * 0.28 + 0.12, h + 2.2, -upperD * 0.1, 8))
 
-  // Door with planks + iron straps
+  // Door frame stays put; the leaf swings on a hinge so entering is visible.
   const doorZ = d / 2 + 0.06
   group.add(box(1.0, 0.14, 0.12, materials.timber, 0, 1.68, doorZ))
   group.add(box(0.14, 1.7, 0.12, materials.timber, -0.5, 0.85, doorZ))
   group.add(box(0.14, 1.7, 0.12, materials.timber, 0.5, 0.85, doorZ))
-  group.add(box(0.82, 1.58, 0.08, materials.wood, 0, 0.8, doorZ + 0.02))
+  const hingeX = -0.46
+  const doorPivot = new THREE.Group()
+  doorPivot.name = 'door-pivot'
+  doorPivot.position.set(hingeX, 0, doorZ + 0.02)
+  doorPivot.add(box(0.82, 1.55, 0.08, materials.wood, -hingeX, 0.8, 0))
   for (const dy of [0.4, 0.8, 1.2]) {
-    group.add(box(0.78, 0.04, 0.02, materials.iron, 0, dy, doorZ + 0.07))
+    doorPivot.add(box(0.74, 0.04, 0.02, materials.iron, -hingeX, dy, 0.05))
   }
-  group.add(box(0.06, 0.06, 0.04, materials.iron, 0.28, 0.85, doorZ + 0.08))
+  doorPivot.add(box(0.06, 0.06, 0.04, materials.iron, 0.28 - hingeX, 0.85, 0.06))
+  group.add(doorPivot)
+
+  const bed = new THREE.Group()
+  bed.name = 'home-bed'
+  bed.visible = false
+  // Fully behind the door plane (street is +Z), on the interior floor.
+  bed.position.set(0, 0, d / 2 - 1.05)
+  bed.add(box(1.9, 0.16, 0.78, materials.wood, 0, 0.24, 0))
+  bed.add(box(1.75, 0.08, 0.66, mat(palette.tunicCream, { rough: 0.95 }), 0, 0.36, 0))
+  bed.add(box(0.4, 0.08, 0.26, mat(palette.kerchief, { rough: 0.9 }), -0.48, 0.44, 0.05))
+  group.add(bed)
+
+  const lamp = new THREE.PointLight(0xffb060, 0, 7, 2)
+  lamp.position.set(0.35, 1.25, d / 2 - 0.35)
+  lamp.visible = false
+  group.add(lamp)
+  group.userData.doorPivot = doorPivot
+  group.userData.bed = bed
+  group.userData.lamp = lamp
 
   // Ground-floor window in stone
   if (baseH > 1.2) {
@@ -654,6 +717,52 @@ function laundry(x: number, z: number) {
   return group
 }
 
+function bench(x: number, z: number, yaw = 0) {
+  const g = new THREE.Group()
+  g.position.set(x, 0, z)
+  g.rotation.y = yaw
+  g.add(box(1.35, 0.1, 0.42, materials.wood, 0, 0.48, 0))
+  for (const sx of [-0.55, 0.55]) {
+    for (const sz of [-0.14, 0.14]) {
+      g.add(box(0.1, 0.48, 0.1, materials.timber, sx, 0.24, sz))
+    }
+  }
+  return g
+}
+
+function cobblePad(x: number, z: number, radius: number) {
+  const pad = new THREE.Mesh(new THREE.CircleGeometry(radius, 20), materials.cobble)
+  pad.rotation.x = -Math.PI / 2
+  pad.position.set(x, 0.02, z)
+  pad.receiveShadow = true
+  return pad
+}
+
+function toWorld(x: number, z: number, yaw: number, lx: number, lz: number) {
+  const c = Math.cos(yaw)
+  const s = Math.sin(yaw)
+  return new THREE.Vector3(x + lx * c + lz * s, 0, z - lx * s + lz * c)
+}
+
+/** Step along the door normal until a person-sized point is outside every solid. */
+function stepFree(
+  collision: CollisionWorld,
+  x: number,
+  z: number,
+  dirX: number,
+  dirZ: number,
+  radius: number,
+) {
+  let px = x
+  let pz = z
+  for (let i = 0; i < 12; i++) {
+    if (!collision.isBlocked(px, pz, radius)) return { x: px, z: pz }
+    px += dirX * 0.3
+    pz += dirZ * 0.3
+  }
+  return collision.resolve(px, pz, radius)
+}
+
 function crateStack(x: number, z: number) {
   const g = new THREE.Group()
   g.position.set(x, 0, z)
@@ -727,8 +836,14 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
     { w: 4.6, h: 3.9, d: 4.3, x: -9, z: -8, yaw: Math.PI / 2 + 0.1, label: 'houseA' },
     { w: 4.3, h: 3.7, d: 4.1, x: 9.5, z: -7, yaw: -Math.PI / 2 - 0.05, label: 'houseB' },
     { w: 4.9, h: 4.1, d: 4.6, x: -7, z: -16, yaw: 0.05, label: 'houseC' },
+    // Cottages off the plaza so every townsfolk, including the children, has a door.
+    { w: 4.2, h: 3.6, d: 4.0, x: -16.2, z: -1.2, yaw: Math.PI / 2, label: 'houseD' },
+    { w: 4.2, h: 3.6, d: 4.0, x: 16.2, z: -0.8, yaw: -Math.PI / 2, label: 'houseE' },
+    { w: 4.1, h: 3.5, d: 3.9, x: -15.2, z: -13.5, yaw: 0.4, label: 'houseF' },
+    { w: 4.1, h: 3.5, d: 3.9, x: 15.4, z: -14.2, yaw: -0.3, label: 'houseG' },
   ]
 
+  const houseMeshes = new Map<string, THREE.Group>()
   for (const h of houses) {
     const mesh = halfTimberHouse(h.w, h.h, h.d, { stoneBase: true })
     mesh.name = `house-${h.label}`
@@ -736,6 +851,7 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
     mesh.position.set(h.x, 0, h.z)
     mesh.rotation.y = h.yaw
     root.add(mesh)
+    houseMeshes.set(h.label, mesh)
     collision.addOrientedBox(h.x, h.z, h.w / 2 + 0.15, h.d / 2 + 0.15, h.yaw, h.label)
   }
 
@@ -748,15 +864,25 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
   smithSign.rotation.y = Math.PI
   root.add(smithSign)
 
-  // Stalls — approach points stay in front; collider on counter footprint
-  const stallSpecs: { x: number; z: number; yaw: number; id: StallId }[] = [
-    { x: -5.5, z: 6.8, yaw: 0.12, id: 'bakery' },
-    { x: 5.5, z: 6.5, yaw: -0.1, id: 'blacksmith' },
-    { x: -2.2, z: 9.0, yaw: 0.35, id: 'produce' },
+  // Stalls spread onto the plaza wings so the street and fountain stay readable.
+  // Wing stalls sit outside the cart loop; produce stays on the cobble, off the centerline.
+  const plazaFocus = new THREE.Vector3(0, 0, 1.2)
+  const stallSpecs: { x: number; z: number; id: StallId }[] = [
+    { x: -10.0, z: 11.4, id: 'bakery' },
+    { x: 10.0, z: 11.2, id: 'blacksmith' },
+    { x: -3.6, z: 7.5, id: 'produce' },
   ]
+  const stallAnchors: Record<StallId, THREE.Vector3> = {
+    bakery: new THREE.Vector3(),
+    blacksmith: new THREE.Vector3(),
+    produce: new THREE.Vector3(),
+  }
   for (const s of stallSpecs) {
-    root.add(marketStall(s.x, s.z, s.yaw))
-    collision.addOrientedBox(s.x, s.z, 1.4, 0.85, s.yaw, `stall-${s.id}`)
+    const yaw = Math.atan2(plazaFocus.x - s.x, plazaFocus.z - s.z)
+    if (s.id !== 'produce') root.add(cobblePad(s.x, s.z, 2.6))
+    root.add(marketStall(s.x, s.z, yaw))
+    collision.addOrientedBox(s.x, s.z, 1.4, 0.85, yaw, `stall-${s.id}`)
+    stallAnchors[s.id].set(s.x + Math.sin(yaw) * 2.05, 0, s.z + Math.cos(yaw) * 2.05)
   }
 
   const churchGroup = church()
@@ -871,11 +997,7 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
     fountain: new THREE.Vector3(0, 0, 3.5),
     bakery: new THREE.Vector3(-6.2, 0, 5.8),
     blacksmith: new THREE.Vector3(6.2, 0, 5.5),
-    stalls: {
-      bakery: new THREE.Vector3(-5.5, 0, 8.1),
-      blacksmith: new THREE.Vector3(5.5, 0, 7.9),
-      produce: new THREE.Vector3(-2.2, 0, 10.4),
-    },
+    stalls: stallAnchors,
     church: new THREE.Vector3(0, 0, -21),
     castle: new THREE.Vector3(2, 6.5, -58),
     cartPath,
@@ -884,7 +1006,7 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
     restSpots: [
       new THREE.Vector3(-3.2, 0, -3.2),
       new THREE.Vector3(3.6, 0, -2.8),
-      new THREE.Vector3(-1.8, 0, 3.6),
+      new THREE.Vector3(-1.6, 0, 4.2),
     ],
     plaza: new THREE.Vector3(0, 0, 3),
   }
@@ -898,9 +1020,49 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
     }
   }
 
+  for (const spot of anchors.restSpots) {
+    root.add(bench(spot.x, spot.z, Math.atan2(-spot.x, -spot.z)))
+  }
+
+  const homes: NpcHome[] = houses.map((h) => {
+    const mesh = houseMeshes.get(h.label)!
+    const doorZ = h.d / 2 + 0.06
+    const outX = Math.sin(h.yaw)
+    const outZ = Math.cos(h.yaw)
+    const lieYaw = h.yaw + Math.PI / 2
+    const lieX = Math.sin(lieYaw)
+    const lieZ = Math.cos(lieYaw)
+    const approach = toWorld(h.x, h.z, h.yaw, 0, doorZ + 1.25)
+    // Bed center matches the mesh: inside the room, not on the cobbles.
+    const bedCenter = toWorld(h.x, h.z, h.yaw, 0, h.d / 2 - 1.05)
+    const door = stepFree(collision, approach.x, approach.z, outX, outZ, 0.42)
+    const feet = {
+      x: bedCenter.x - lieX * 0.72,
+      z: bedCenter.z - lieZ * 0.72,
+    }
+    const pivot = mesh.userData.doorPivot as THREE.Group
+    const bedMesh = mesh.userData.bed as THREE.Object3D
+    const lamp = mesh.userData.lamp as THREE.PointLight
+    return {
+      id: h.label,
+      door: new THREE.Vector3(door.x, 0, door.z),
+      bed: new THREE.Vector3(feet.x, 0, feet.z),
+      lieYaw,
+      setOpen(amount: number) {
+        const k = THREE.MathUtils.clamp(amount, 0, 1)
+        // Swing outward so the leaf stays clear of the bed and the opening reads from the street.
+        pivot.rotation.y = -k * 1.15
+        bedMesh.visible = k > 0.12
+        lamp.visible = k > 0.05
+        lamp.intensity = k * 1.6
+      },
+    }
+  })
+
   return {
     root,
     anchors,
+    homes,
     smokePuffs,
     hangingSigns: [bakerySign, smithSign],
     collision,
@@ -930,11 +1092,14 @@ export function applyHunyuanFacades(
     const spec = house.userData.houseSpec as { w: number; h: number; d: number } | undefined
     if (!spec) continue
 
-    const wall = makeWall(spec.h * 0.98, spec.w * 0.96)
+    // Upper facade only. The ground floor stays open so the doorway and the bed inside it read.
+    const sill = 1.72
+    const wall = makeWall(Math.max(1.15, spec.h - sill), spec.w * 0.96)
     wall.updateMatrixWorld(true)
     const wallSize = new THREE.Box3().setFromObject(wall).getSize(new THREE.Vector3())
     // Street front is local +Z — sit the thick wall on the facade
     wall.position.z += spec.d / 2 - wallSize.z * 0.4 + 0.2
+    wall.position.y += sill
     house.add(wall)
 
     // Gable X matches wall X (v2 integration), then park on top of the wall
@@ -942,7 +1107,7 @@ export function applyHunyuanFacades(
     gable.updateMatrixWorld(true)
     const gableSize = new THREE.Box3().setFromObject(gable).getSize(new THREE.Vector3())
     gable.position.z += wall.position.z
-    gable.position.y += wallSize.y - gableSize.y * 0.05
+    gable.position.y += wallSize.y - gableSize.y * 0.05 + sill
     house.add(gable)
   }
 }

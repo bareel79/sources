@@ -8,7 +8,11 @@ export type Occupation =
   | 'cart_driver'
   | 'townsfolk'
 
-export type NpcStyle = 'feminine' | 'masculine'
+export type NpcStyle = 'feminine' | 'masculine' | 'girl' | 'boy'
+
+export function isFeminine(style: NpcStyle) {
+  return style === 'feminine' || style === 'girl'
+}
 
 const LOOK: Record<Occupation, { tunic: number; hose: number }> = {
   baker: { tunic: palette.tunicCream, hose: palette.hose },
@@ -118,10 +122,9 @@ export function createNpcMesh(
 ): THREE.Group {
   const group = new THREE.Group()
   const look = LOOK[occupation]
+  const feminine = isFeminine(style)
   const tunicColor =
-    occupation === 'townsfolk'
-      ? (style === 'feminine' ? FEM : MASC)[seed % 4]
-      : look.tunic
+    occupation === 'townsfolk' ? (feminine ? FEM : MASC)[seed % 4] : look.tunic
 
   const skin = mat(palette.skin, { rough: 0.86 })
   const skinDark = mat(palette.skinShadow, { rough: 0.88 })
@@ -151,7 +154,7 @@ export function createNpcMesh(
     }
   }
 
-  if (style === 'feminine') {
+  if (feminine) {
     // Multi-layer skirt
     group.add(cyl(0.32, 0.52, 1.05, tunic, 0, 0.7, 0, 14))
     const over = sh(new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.48, 0.7, 12, 1, true), tunicShade))
@@ -242,7 +245,7 @@ export function createNpcMesh(
   addFace(group, skin, skinDark)
 
   // Headwear
-  if (style === 'feminine') {
+  if (feminine) {
     const kerchief = linen
     const capMesh = sph(0.185, kerchief, 0, 1.82, 0, 12)
     capMesh.scale.set(1.1, 0.75, 1.1)
@@ -358,8 +361,12 @@ export function createNpcMesh(
   group.userData.armR = armR
   group.userData.legL = legL
   group.userData.legR = legR
+  // Fallback proportions if the cast GLB has not loaded yet. Hunyuan mount resets this.
+  if (style === 'boy' || style === 'girl') group.scale.setScalar(0.74)
   return group
 }
+
+export type NpcPose = 'idle' | 'walk' | 'sit' | 'sleep'
 
 type HunyuanRig = {
   body: THREE.Group
@@ -426,4 +433,63 @@ export function animateWalk(mesh: THREE.Group, t: number, moving: boolean) {
   armR.rotation.x = -swing
   legL.rotation.x = -swing * 0.9
   legR.rotation.x = swing * 0.9
+}
+
+type PoseRig = {
+  body: THREE.Group
+  torso: THREE.Group
+  legL: THREE.Group
+  legR: THREE.Group
+  armL: THREE.Group
+  armR: THREE.Group
+}
+
+/** Walk, idle, sit, or sleep. Sit and sleep are procedural — no skeleton. */
+export function animateNpc(mesh: THREE.Group, t: number, pose: NpcPose, lieYaw = 0) {
+  const rig = mesh.userData.hunyuanRig as PoseRig | undefined
+  const posed = rig && rig.legL !== rig.body
+
+  if (pose === 'sleep') {
+    // Yaw first, then pitch, so the body lies along lieYaw instead of world +Z.
+    mesh.rotation.order = 'YXZ'
+    mesh.rotation.set(Math.PI / 2, lieYaw, 0)
+    mesh.position.y = 0.4
+    if (posed && rig) {
+      rig.legL.rotation.set(0.2, 0, 0)
+      rig.legR.rotation.set(0.12, 0, 0)
+      rig.armL.rotation.set(0.25, 0, 0.15)
+      rig.armR.rotation.set(0.18, 0, -0.15)
+      rig.torso.rotation.x = Math.sin(t * 1.5) * 0.035
+      rig.torso.rotation.z = 0
+    }
+    return
+  }
+
+  mesh.rotation.order = 'XYZ'
+  mesh.rotation.x = 0
+  mesh.rotation.z = 0
+  if (pose === 'sit') {
+    // The torso pivot is at the feet, so don't pitch it — that tears the waist.
+    // Drop the hips onto the bench and fold both legs forward from the hip.
+    const body = posed && rig ? rig.body : null
+    const hip =
+      body != null
+        ? body.position.y + body.scale.y * rig!.legL.position.y
+        : 0.82
+    const seat = 0.52
+    mesh.position.y = seat - hip
+    if (posed && rig) {
+      rig.legL.rotation.set(-1.05, 0.03, 0.02)
+      rig.legR.rotation.set(-1.05, -0.03, -0.02)
+      rig.armL.rotation.set(0.35, 0, 0.15)
+      rig.armR.rotation.set(0.32, 0, -0.15)
+      rig.torso.rotation.set(0, Math.sin(t * 1.4) * 0.02, 0)
+      return
+    }
+    mesh.rotation.x = 0.35
+    return
+  }
+
+  mesh.position.y = 0
+  animateWalk(mesh, t, pose === 'walk')
 }

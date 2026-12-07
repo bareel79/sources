@@ -11,6 +11,8 @@ export type ProblemKind =
   | 'drive_cart'
   | 'browse_market'
   | 'empty_stall'
+  | 'sleep_home'
+  | 'restock_produce'
 
 export type LearnOrigin = 'seed' | 'discovery' | 'watch' | 'help'
 
@@ -164,7 +166,17 @@ export const SOLUTION_RECIPES: Record<
   rest: {
     steps: ['find_bench', 'sit'],
     placeHint: 'restSpots',
-    label: 'se reposer (boulangère fatiguée)',
+    label: "s'asseoir pour se reposer",
+  },
+  sleep_home: {
+    steps: ['go_home', 'open_door', 'sleep', 'wake'],
+    placeHint: 'home',
+    label: 'rentrer dormir chez soi',
+  },
+  restock_produce: {
+    steps: ['gather_vegetables', 'carry_to_stall', 'restock'],
+    placeHint: 'produce',
+    label: 'apporter des légumes au marché',
   },
   socialize: {
     steps: ['approach_npc', 'talk'],
