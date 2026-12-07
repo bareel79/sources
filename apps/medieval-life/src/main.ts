@@ -179,9 +179,10 @@ async function bootHunyuan() {
       mountHunyuanCharacter(agent.mesh, agent.style)
     }
     applyHunyuanFacades(town.root, makeHunyuanWall, makeHunyuanGable)
+    chickens.mountHunyuan()
     eventLog({
       kind: 'action',
-      text: 'Modèles Hunyuan chargés — habitants et façades colombages.',
+      text: 'Modèles Hunyuan chargés — habitants, poules et façades colombages.',
     })
   } catch (err) {
     console.error('Hunyuan load failed; keeping procedural visuals', err)

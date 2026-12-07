@@ -361,17 +361,60 @@ export function createNpcMesh(
   return group
 }
 
+type HunyuanRig = {
+  body: THREE.Group
+  torso: THREE.Group
+  legL: THREE.Group
+  legR: THREE.Group
+  armL: THREE.Group
+  armR: THREE.Group
+}
+
 export function animateWalk(mesh: THREE.Group, t: number, moving: boolean) {
-  // Hunyuan GLBs are static — light bob; never clobber the grounded base Y
+  // Procedural limb swing on split Hunyuan meshes (no skeleton)
   if (mesh.userData.hunyuan) {
-    const body = mesh.getObjectByName('hunyuan-body')
-    if (body) {
-      if (body.userData.baseY == null) body.userData.baseY = body.position.y
-      const base = body.userData.baseY as number
-      body.position.y = base + (moving ? Math.abs(Math.sin(t * 8)) * 0.04 : 0)
+    const rig = mesh.userData.hunyuanRig as HunyuanRig | undefined
+    const body = rig?.body ?? (mesh.getObjectByName('hunyuan-body') as THREE.Group | null)
+    if (!body) return
+    if (body.userData.baseY == null) body.userData.baseY = body.position.y
+    const base = body.userData.baseY as number
+
+    if (rig?.legL && rig.legL !== body) {
+      if (moving) {
+        const phase = Math.sin(t * 9.2)
+        const swing = phase * 0.55
+        const arm = phase * 0.95
+        rig.legL.rotation.x = -swing
+        rig.legR.rotation.x = swing
+        rig.armL.rotation.x = arm
+        rig.armR.rotation.x = -arm
+        rig.armL.rotation.z = 0.2
+        rig.armR.rotation.z = -0.2
+        rig.torso.rotation.y = phase * 0.05
+        rig.torso.rotation.z = phase * 0.025
+        // Soft bob — keep feet near the cobbles (no big lift)
+        body.position.y = base + Math.abs(phase) * 0.025
+      } else {
+        const breath = Math.sin(t * 2.1)
+        const sway = Math.sin(t * 1.4)
+        rig.legL.rotation.x = 0
+        rig.legR.rotation.x = 0
+        rig.armL.rotation.x = sway * 0.1
+        rig.armR.rotation.x = -sway * 0.1
+        rig.armL.rotation.z = 0.1 + breath * 0.02
+        rig.armR.rotation.z = -0.1 - breath * 0.02
+        rig.torso.rotation.y = sway * 0.02
+        rig.torso.rotation.z = 0
+        body.position.y = base + breath * 0.012
+      }
+      return
     }
+
+    // Fallback if split failed: bob only
+    body.position.y = base + (moving ? Math.abs(Math.sin(t * 8)) * 0.03 : Math.sin(t * 2) * 0.01)
     return
   }
+
   const armL = mesh.userData.armL as THREE.Mesh | undefined
   const armR = mesh.userData.armR as THREE.Mesh | undefined
   const legL = mesh.userData.legL as THREE.Mesh | undefined

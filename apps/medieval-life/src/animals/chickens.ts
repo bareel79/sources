@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { mat } from '../world/materials'
+import { makeHunyuanChicken } from '../assets/hunyuan'
 import type { CollisionWorld } from '../world/collision'
 
-const CHICKEN_RADIUS = 0.18
+const CHICKEN_RADIUS = 0.2
 
 export class ChickenFlock {
   readonly group = new THREE.Group()
@@ -14,6 +15,7 @@ export class ChickenFlock {
     speed: number
     x: number
     z: number
+    seed: number
   }[] = []
   private center: THREE.Vector3
   private collision: CollisionWorld | null = null
@@ -23,9 +25,9 @@ export class ChickenFlock {
     this.group.position.set(0, 0, 0)
     const colors = [0xc4a070, 0xe8e0d0, 0x8a6a40, 0xd0b090, 0xb09070]
     for (let i = 0; i < count; i++) {
-      const mesh = makeChicken(colors[i % colors.length])
+      const mesh = makeProceduralChicken(colors[i % colors.length])
       const angle = (i / count) * Math.PI * 2
-      const radius = 0.6 + Math.random() * 0.9
+      const radius = 0.55 + Math.random() * 0.75
       const x = center.x + Math.cos(angle) * radius
       const z = center.z + Math.sin(angle) * radius
       mesh.position.set(x, 0, z)
@@ -37,8 +39,22 @@ export class ChickenFlock {
         speed: 0.55 + Math.random() * 0.7,
         x,
         z,
+        seed: Math.random() * Math.PI * 2,
       })
     }
+  }
+
+  /** Swap procedural placeholders for Hunyuan GLB hens (after preload). */
+  mountHunyuan() {
+    for (const b of this.birds) {
+      const next = makeHunyuanChicken()
+      next.position.set(b.x, 0, b.z)
+      next.rotation.y = b.mesh.rotation.y
+      this.group.remove(b.mesh)
+      this.group.add(next)
+      b.mesh = next
+    }
+    if (this.collision) this.setCollision(this.collision)
   }
 
   setCollision(world: CollisionWorld) {
@@ -58,7 +74,8 @@ export class ChickenFlock {
 
   update(dt: number) {
     this.hunger = Math.min(1, this.hunger + dt * 0.02)
-    const roam = this.hunger > 0.7 ? 1.35 : 0.95
+    const roam = this.hunger > 0.7 ? 1.25 : 0.9
+    const t = performance.now() / 1000
     for (const b of this.birds) {
       b.angle += b.speed * dt * (0.35 + this.hunger * 0.5)
       const wantX = this.center.x + Math.cos(b.angle) * b.radius * roam
@@ -75,17 +92,25 @@ export class ChickenFlock {
         b.z += dz
       }
 
+      const moving = Math.abs(dx) + Math.abs(dz) > 0.00015
       b.mesh.position.x = b.x
       b.mesh.position.z = b.z
-      b.mesh.position.y = Math.abs(Math.sin(performance.now() / 200 + b.angle)) * 0.05
-      if (Math.abs(dx) + Math.abs(dz) > 0.0001) {
+      const baseY =
+        typeof b.mesh.userData.baseY === 'number' ? (b.mesh.userData.baseY as number) : 0
+      // Small walk bob; feet stay near cobbles
+      b.mesh.position.y =
+        baseY + (moving ? Math.abs(Math.sin(t * 10 + b.seed)) * 0.03 : Math.sin(t * 2 + b.seed) * 0.008)
+      if (moving) {
         b.mesh.rotation.y = Math.atan2(dx, dz)
+        b.mesh.rotation.x = Math.sin(t * 10 + b.seed) * 0.06
+      } else {
+        b.mesh.rotation.x *= 0.85
       }
     }
   }
 }
 
-function makeChicken(color: number): THREE.Group {
+function makeProceduralChicken(color: number): THREE.Group {
   const g = new THREE.Group()
   const body = new THREE.Mesh(
     new THREE.SphereGeometry(0.14, 8, 6),
@@ -115,5 +140,6 @@ function makeChicken(color: number): THREE.Group {
   comb.position.set(0.1, 0.28, 0)
   comb.scale.set(1, 0.7, 0.6)
   g.add(comb)
+  g.userData.baseY = 0
   return g
 }
