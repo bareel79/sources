@@ -930,20 +930,19 @@ export function applyHunyuanFacades(
     const spec = house.userData.houseSpec as { w: number; h: number; d: number } | undefined
     if (!spec) continue
 
-    const wall = makeWall(spec.h * 0.95, spec.w * 0.95)
-    // Detailed half-timber face toward street (+Z)
-    wall.rotation.y = Math.PI
+    const wall = makeWall(spec.h * 0.98, spec.w * 0.96)
     wall.updateMatrixWorld(true)
     const wallSize = new THREE.Box3().setFromObject(wall).getSize(new THREE.Vector3())
-    wall.position.z += spec.d / 2 - wallSize.z * 0.35 + 0.25
+    // Street front is local +Z — sit the thick wall on the facade
+    wall.position.z += spec.d / 2 - wallSize.z * 0.4 + 0.2
     house.add(wall)
 
-    const gable = makeGable(wallSize.x * 1.02, Math.max(0.65, wallSize.z * 0.85))
-    gable.rotation.y = Math.PI
+    // Gable X matches wall X (v2 integration), then park on top of the wall
+    const gable = makeGable(wallSize.x, wallSize.z)
     gable.updateMatrixWorld(true)
     const gableSize = new THREE.Box3().setFromObject(gable).getSize(new THREE.Vector3())
     gable.position.z += wall.position.z
-    gable.position.y += Math.max(wallSize.y - gableSize.y * 0.1, wallSize.y * 0.8)
+    gable.position.y += wallSize.y - gableSize.y * 0.05
     house.add(gable)
   }
 }

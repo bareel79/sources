@@ -362,11 +362,13 @@ export function createNpcMesh(
 }
 
 export function animateWalk(mesh: THREE.Group, t: number, moving: boolean) {
-  // Hunyuan GLBs are static — light bob so they still feel alive
+  // Hunyuan GLBs are static — light bob; never clobber the grounded base Y
   if (mesh.userData.hunyuan) {
     const body = mesh.getObjectByName('hunyuan-body')
     if (body) {
-      body.position.y = moving ? Math.abs(Math.sin(t * 8)) * 0.04 : 0
+      if (body.userData.baseY == null) body.userData.baseY = body.position.y
+      const base = body.userData.baseY as number
+      body.position.y = base + (moving ? Math.abs(Math.sin(t * 8)) * 0.04 : 0)
     }
     return
   }
