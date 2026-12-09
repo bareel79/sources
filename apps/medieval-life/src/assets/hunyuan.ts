@@ -154,6 +154,59 @@ export type HunyuanWalkRig = {
 }
 
 /**
+ * Forearm and hand triangles: at each height, the body is the occupied run
+ * around the centre. A cluster sitting outside a gap is the hanging sleeve.
+ * Hands reach below the hip line, so this is decided before the leg split.
+ */
+function sleeveSide(
+  centroids: Array<{ x: number; y: number }>,
+  box: THREE.Box3,
+  size: THREE.Vector3,
+  height: number,
+): Array<'L' | 'R' | null> {
+  const ySlices = 18
+  const xBins = 28
+  const counts = Array.from({ length: ySlices }, () => new Uint16Array(xBins))
+  const iyOf = (y: number) =>
+    Math.min(ySlices - 1, Math.max(0, Math.floor(((y - box.min.y) / height) * ySlices)))
+  const ixOf = (x: number) =>
+    Math.min(xBins - 1, Math.max(0, Math.floor(((x - box.min.x) / Math.max(size.x, 1e-4)) * xBins)))
+  for (const c of centroids) counts[iyOf(c.y)][ixOf(c.x)]++
+
+  const side: Array<Array<'L' | 'R' | null>> = Array.from({ length: ySlices }, () =>
+    Array<'L' | 'R' | null>(xBins).fill(null),
+  )
+  for (let y = 0; y < ySlices; y++) {
+    const ny = (y + 0.5) / ySlices
+    if (ny < 0.36 || ny > 0.8) continue
+    const row = counts[y]
+    let sliceCount = 0
+    for (let x = 0; x < xBins; x++) sliceCount += row[x]
+    const minCount = Math.max(4, sliceCount * 0.015)
+    const occupied = Array.from(row, (n) => n >= minCount)
+    let lo = Math.floor((xBins - 1) / 2)
+    let hi = lo
+    let grew = true
+    while (grew) {
+      grew = false
+      if (lo > 0 && occupied[lo - 1]) {
+        lo--
+        grew = true
+      }
+      if (hi < xBins - 1 && occupied[hi + 1]) {
+        hi++
+        grew = true
+      }
+    }
+    for (let x = 0; x < xBins; x++) {
+      if (!occupied[x] || (x >= lo && x <= hi)) continue
+      side[y][x] = x * 2 < xBins ? 'L' : 'R'
+    }
+  }
+  return centroids.map((c) => side[iyOf(c.y)][ixOf(c.x)])
+}
+
+/**
  * Split the single Hunyuan mesh into torso / legs / arms with hip & shoulder
  * pivots so we can drive a procedural walk without a skeleton.
  */
@@ -205,6 +258,7 @@ function buildProceduralRig(body: THREE.Group, style: NpcStyle): HunyuanWalkRig 
   }
 
   const triCount = pos.count / 3
+  const centroids: Array<{ x: number; y: number }> = []
   const c = new THREE.Vector3()
   for (let t = 0; t < triCount; t++) {
     const i = t * 3
@@ -215,16 +269,24 @@ function buildProceduralRig(body: THREE.Group, style: NpcStyle): HunyuanWalkRig 
       c.z += pos.getZ(i + k)
     }
     c.multiplyScalar(1 / 3)
-    const ny = (c.y - box.min.y) / height
-    const dx = c.x - midX
+    centroids.push({ x: c.x, y: c.y })
+  }
+  // Forearms hang against the dress, under the shoulder band. A cut that only
+  // keeps the upper arm leaves the sleeve on the torso, so it stays behind
+  // when the arm swings. Side clusters with a gap from the body are that sleeve.
+  const sleeve = sleeveSide(centroids, box, size, height)
+
+  for (let t = 0; t < triCount; t++) {
+    const i = t * 3
+    const ny = (centroids[t].y - box.min.y) / height
+    const dx = centroids[t].x - midX
     let part: Part = 'torso'
-    if (ny < hipFrac) {
+    const hung = sleeve[t]
+    if (hung === 'L' || hung === 'R') {
+      part = hung === 'L' ? 'armL' : 'armR'
+    } else if (ny < hipFrac) {
       part = dx < 0 ? 'legL' : 'legR'
-    } else if (
-      ny >= shoulderFrac - 0.08 &&
-      ny < armTopFrac &&
-      Math.abs(dx) > armOut
-    ) {
+    } else if (ny >= shoulderFrac - 0.08 && ny < armTopFrac && Math.abs(dx) > armOut) {
       part = dx < 0 ? 'armL' : 'armR'
     }
     buckets[part].push(i, i + 1, i + 2)
