@@ -58,7 +58,9 @@ export class TownDonkey {
       this.group.rotation.y = Math.atan2(dx, dz)
     }
     const t = performance.now() / 1000
-    this.view.position.y = moved > 0.002 ? Math.abs(Math.sin(t * 6)) * 0.02 : Math.sin(t * 1.4) * 0.01
+    const baseY = typeof this.view.userData.baseY === 'number' ? this.view.userData.baseY : 0
+    const bob = moved > 0.002 ? Math.abs(Math.sin(t * 6)) * 0.02 : Math.sin(t * 1.4) * 0.01
+    this.view.position.y = baseY + bob
   }
 }
 
