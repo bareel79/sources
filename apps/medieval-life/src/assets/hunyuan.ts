@@ -2,7 +2,9 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { NpcStyle } from '../npc/visuals'
 
-const loader = new GLTFLoader()
+function newLoader() {
+  return new GLTFLoader()
+}
 
 /**
  * Cast GLBs (copied into the app; store originals stay put).
@@ -31,7 +33,7 @@ const CAST_HEIGHT = {
 
 /** height = desired world Y height in metres. Feet end up on y = 0. */
 export async function loadHunyuan(url: string, height: number) {
-  const gltf = await loader.loadAsync(url)
+  const gltf = await newLoader().loadAsync(url)
   const root = gltf.scene
   groundAndScaleToHeight(root, height)
   enableShadows(root)
@@ -43,7 +45,7 @@ export async function loadHunyuan(url: string, height: number) {
  * Yaw so the beak faces local +Z (flock forward), feet on y = 0.
  */
 export async function loadHunyuanByLength(url: string, length: number) {
-  const gltf = await loader.loadAsync(url)
+  const gltf = await newLoader().loadAsync(url)
   const root = gltf.scene
   root.updateMatrixWorld(true)
   const box = new THREE.Box3().setFromObject(root)
@@ -98,22 +100,25 @@ export function preloadHunyuan(): Promise<void> {
   if (prototypes.size >= 8) return Promise.resolve()
   if (preloadTask) return preloadTask
   preloadTask = (async () => {
-    prototypes.set('woman', await loadHunyuan(HUNYUAN.woman, CAST_HEIGHT.woman))
-    prototypes.set('man', await loadHunyuan(HUNYUAN.man, CAST_HEIGHT.man))
-    prototypes.set('girl', await loadHunyuan(HUNYUAN.girl, CAST_HEIGHT.girl))
-    prototypes.set('boy', await loadHunyuan(HUNYUAN.boy, CAST_HEIGHT.boy))
-
-    // Wall: height-normalized reference; makeHunyuanWall re-fits per house
-    prototypes.set('wall', await loadHunyuan(HUNYUAN.wall, 4.0))
-
-    // Gable: keep native proportions; makeHunyuanGable scales by matching wall X
-    const gableGltf = await loader.loadAsync(HUNYUAN.gable)
+    const [woman, man, girl, boy, wall, gableGltf, chicken, donkey] = await Promise.all([
+      loadHunyuan(HUNYUAN.woman, CAST_HEIGHT.woman),
+      loadHunyuan(HUNYUAN.man, CAST_HEIGHT.man),
+      loadHunyuan(HUNYUAN.girl, CAST_HEIGHT.girl),
+      loadHunyuan(HUNYUAN.boy, CAST_HEIGHT.boy),
+      loadHunyuan(HUNYUAN.wall, 4.0),
+      newLoader().loadAsync(HUNYUAN.gable),
+      loadHunyuanByLength(HUNYUAN.chicken, 0.4),
+      loadHunyuan(HUNYUAN.donkey, CAST_HEIGHT.donkey),
+    ])
+    prototypes.set('woman', woman)
+    prototypes.set('man', man)
+    prototypes.set('girl', girl)
+    prototypes.set('boy', boy)
+    prototypes.set('wall', wall)
     enableShadows(gableGltf.scene)
     prototypes.set('gable', gableGltf.scene)
-
-    // Hen ~0.40 m long (body axis is X), feet on the cobbles
-    prototypes.set('chicken', await loadHunyuanByLength(HUNYUAN.chicken, 0.4))
-    prototypes.set('donkey', await loadHunyuan(HUNYUAN.donkey, CAST_HEIGHT.donkey))
+    prototypes.set('chicken', chicken)
+    prototypes.set('donkey', donkey)
   })()
   return preloadTask
 }

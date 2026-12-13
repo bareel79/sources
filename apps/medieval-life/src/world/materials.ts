@@ -5,18 +5,18 @@ import * as THREE from 'three'
  * earth-tone cloth (reference: medieval-town-reference.jpg).
  */
 export const palette = {
-  cobble: 0x8d877c,
-  plaster: 0xe8d9bc,
+  cobble: 0x9a9184,
+  plaster: 0xf0e2c6,
   timber: 0x3a281c,
   timberLight: 0x5a4030,
-  roof: 0x4c4844,
+  roof: 0x5c656c,
   stone: 0xa39a8c,
   stoneLight: 0xb8aea0,
   stoneDark: 0x6e675c,
   awning: 0xd2b88a,
   awningShade: 0xb89768,
   moss: 0x4a5a3a,
-  grass: 0x4d6438,
+  grass: 0x4f7a3c,
   water: 0x6a8896,
   wood: 0x6e5236,
   woodLight: 0x8a6a46,
@@ -40,8 +40,8 @@ export const palette = {
   hairBrown: 0x5a4030,
   hairAuburn: 0x6a3a28,
   smoke: 0xb8b0a4,
-  sky: 0xd4c8b0,
-  fog: 0xcfc2a8,
+  sky: 0xb7c8d6,
+  fog: 0xe4d0b0,
   sun: 0xffc878,
 }
 
@@ -68,16 +68,16 @@ function toTexture(
 /** Dense irregular cobbles with mortar + warm variation. */
 function makeCobble(size = 256) {
   const { canvas, ctx } = makeCanvas(size)
-  ctx.fillStyle = '#7a7468'
+  ctx.fillStyle = '#5e584e'
   ctx.fillRect(0, 0, size, size)
-  for (let i = 0; i < 280; i++) {
+  for (let i = 0; i < 220; i++) {
     const x = Math.random() * size
     const y = Math.random() * size
-    const w = 6 + Math.random() * 16
-    const h = 5 + Math.random() * 12
-    const warm = Math.floor(Math.random() * 22)
-    const shade = 90 + Math.floor(Math.random() * 55)
-    ctx.fillStyle = `rgb(${shade + warm},${shade},${shade - 10})`
+    const w = 10 + Math.random() * 22
+    const h = 8 + Math.random() * 16
+    const warm = Math.floor(Math.random() * 28)
+    const shade = 112 + Math.floor(Math.random() * 48)
+    ctx.fillStyle = `rgb(${shade + warm},${shade - 4},${shade - 18})`
     ctx.beginPath()
     ctx.ellipse(x, y, w / 2, h / 2, Math.random() * Math.PI, 0, Math.PI * 2)
     ctx.fill()
@@ -115,7 +115,7 @@ function makeCobbleBump(size = 256) {
 
 function makePlaster(size = 256) {
   const { canvas, ctx } = makeCanvas(size)
-  ctx.fillStyle = '#e8d9bc'
+  ctx.fillStyle = '#f3e6cc'
   ctx.fillRect(0, 0, size, size)
   for (let i = 0; i < 120; i++) {
     const shade = 200 + Math.floor(Math.random() * 35)
@@ -165,15 +165,15 @@ function makeStone(size = 256) {
 
 function makeRoof(size = 256) {
   const { canvas, ctx } = makeCanvas(size)
-  ctx.fillStyle = '#3e3a36'
+  ctx.fillStyle = '#3c4348'
   ctx.fillRect(0, 0, size, size)
   const th = 7
-  const tw = 11
+  const tw = 14
   for (let y = 0; y < size; y += th) {
     const ox = (Math.floor(y / th) % 2) * (tw / 2)
     for (let x = -tw; x < size + tw; x += tw) {
-      const shade = 45 + Math.floor(Math.random() * 35)
-      ctx.fillStyle = `rgb(${shade + 6},${shade},${shade - 4})`
+      const shade = 62 + Math.floor(Math.random() * 42)
+      ctx.fillStyle = `rgb(${shade - 4},${shade},${shade + 6})`
       ctx.beginPath()
       ctx.moveTo(x + ox, y + th)
       ctx.lineTo(x + ox + tw * 0.5, y)
@@ -232,11 +232,11 @@ function makeCloth(size = 128) {
 
 function makeGrass(size = 128) {
   const { canvas, ctx } = makeCanvas(size)
-  ctx.fillStyle = '#4d6438'
+  ctx.fillStyle = '#3f6b34'
   ctx.fillRect(0, 0, size, size)
   for (let i = 0; i < 500; i++) {
-    const g = 70 + Math.floor(Math.random() * 55)
-    ctx.fillStyle = `rgb(${40 + Math.random() * 30},${g},${35 + Math.random() * 25})`
+    const g = 90 + Math.floor(Math.random() * 70)
+    ctx.fillStyle = `rgb(${46 + Math.random() * 36},${g},${32 + Math.random() * 28})`
     ctx.fillRect(Math.random() * size, Math.random() * size, 1 + Math.random() * 2, 2 + Math.random() * 3)
   }
   return toTexture(canvas, { repeat: 28 })

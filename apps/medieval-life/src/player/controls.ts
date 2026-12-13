@@ -27,8 +27,9 @@ export class WalkControls {
   constructor(camera: THREE.PerspectiveCamera, domElement: HTMLElement) {
     this.camera = camera
     this.domElement = domElement
-    this.camera.position.set(0, this.eyeHeight, 14)
-    this.camera.lookAt(0, 1.5, 0)
+    // Street mouth, looking down the cobbles toward the fountain and steeple.
+    this.camera.position.set(0.15, this.eyeHeight, 16.6)
+    this.camera.lookAt(0, 1.85, -2)
 
     window.addEventListener('keydown', this.onKeyDown)
     window.addEventListener('keyup', this.onKeyUp)

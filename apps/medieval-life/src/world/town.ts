@@ -222,7 +222,7 @@ function halfTimberHouse(
       layer * 0.08,
       0,
     )
-    left.rotation.z = 0.58
+    left.rotation.z = 0.7
     const right = box(
       upperW * (0.58 - layer * 0.02),
       0.1,
@@ -232,7 +232,7 @@ function halfTimberHouse(
       layer * 0.08,
       0,
     )
-    right.rotation.z = -0.58
+    right.rotation.z = -0.7
     roofGroup.add(left, right)
   }
   roofGroup.add(box(0.2, 0.2, upperD + overhang * 2, materials.timber, 0, 0.7, 0))
@@ -249,7 +249,7 @@ function halfTimberHouse(
     const half = upperW * 0.48
     gableShape.moveTo(-half, 0)
     gableShape.lineTo(half, 0)
-    gableShape.lineTo(0, 1.75)
+    gableShape.lineTo(0, 2.15)
     gableShape.lineTo(-half, 0)
     const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.14, bevelEnabled: false })
     const gable = new THREE.Mesh(gableGeo, materials.plaster)
@@ -533,57 +533,66 @@ function fountain() {
 
 function church() {
   const group = new THREE.Group()
-  group.add(box(6.5, 5.2, 11, materials.stone, 0, 2.6, 0))
-  // String course + base plinth
-  group.add(box(6.8, 0.2, 11.3, materials.stoneDark, 0, 0.15, 0))
-  group.add(box(6.7, 0.15, 11.2, materials.stonePlain, 0, 3.4, 0))
-  for (const x of [-3.5, 3.5]) {
-    group.add(box(0.7, 4.2, 1.2, materials.stoneDark, x, 2.1, 3.5))
-    group.add(box(0.7, 4.2, 1.2, materials.stoneDark, x, 2.1, -3.5))
-    group.add(box(0.9, 0.35, 1.4, materials.stonePlain, x, 4.3, 3.5))
+  // Nave sits behind the tower so the spire reads down the street.
+  group.add(box(7.4, 6.6, 13.5, materials.stone, 0, 3.3, -3.2))
+  group.add(box(7.8, 0.28, 13.9, materials.stoneDark, 0, 0.16, -3.2))
+  group.add(box(7.6, 0.16, 13.7, materials.stonePlain, 0, 4.6, -3.2))
+  for (const x of [-4.0, 4.0]) {
+    group.add(box(0.55, 6.2, 0.7, materials.stoneDark, x, 3.1, -1.2))
+    group.add(box(0.55, 6.2, 0.7, materials.stoneDark, x, 3.1, -5.4))
   }
-  const roofL = box(4.2, 0.22, 11.4, materials.roof, -1.7, 5.85, 0)
-  roofL.rotation.z = 0.48
-  const roofR = box(4.2, 0.22, 11.4, materials.roof, 1.7, 5.85, 0)
-  roofR.rotation.z = -0.48
+  const roofL = box(4.6, 0.2, 14.2, materials.roof, -1.85, 7.35, -3.2)
+  roofL.rotation.z = 0.52
+  const roofR = box(4.6, 0.2, 14.2, materials.roof, 1.85, 7.35, -3.2)
+  roofR.rotation.z = -0.52
   group.add(roofL, roofR)
-  // Ridge crest
-  group.add(box(0.18, 0.25, 11.2, materials.timber, 0, 6.55, 0))
-  group.add(box(2.6, 8.5, 2.6, materials.stoneDark, 0, 4.25, -4.5))
-  group.add(box(2.9, 0.35, 2.9, materials.stone, 0, 8.5, -4.5))
-  // Bell openings
-  for (const ox of [-0.55, 0.55]) {
-    group.add(box(0.45, 0.9, 0.15, materials.glass, ox, 7.2, -3.15))
-    group.add(box(0.55, 1.05, 0.12, materials.timber, ox, 7.2, -3.12))
+  group.add(box(0.22, 0.28, 14, materials.timber, 0, 8.15, -3.2))
+
+  // South tower — the gothic steeple in the vista.
+  group.add(box(4.4, 13.5, 4.4, materials.stone, 0, 6.75, 4.6))
+  group.add(box(4.7, 0.35, 4.7, materials.stoneDark, 0, 2.4, 4.6))
+  group.add(box(4.75, 0.4, 4.75, materials.stonePlain, 0, 10.6, 4.6))
+  group.add(box(4.9, 1.35, 4.9, materials.stoneDark, 0, 13.6, 4.6))
+  for (const ox of [-0.85, 0.85]) {
+    group.add(box(0.7, 1.7, 0.18, materials.timber, ox, 12.15, 6.85))
+    group.add(box(0.48, 1.45, 0.1, materials.glass, ox, 12.15, 6.95))
+    group.add(box(0.7, 1.7, 0.18, materials.timber, ox, 12.15, 2.35))
+    group.add(box(0.48, 1.45, 0.1, materials.glass, ox, 12.15, 2.25))
   }
-  const spire = new THREE.Mesh(new THREE.ConeGeometry(1.7, 3.6, 4), materials.roof)
-  spire.position.set(0, 10.4, -4.5)
+  for (const oz of [-0.85, 0.85]) {
+    group.add(box(0.18, 1.7, 0.7, materials.timber, 2.25, 12.15, 4.6 + oz))
+    group.add(box(0.1, 1.45, 0.48, materials.glass, 2.35, 12.15, 4.6 + oz))
+    group.add(box(0.18, 1.7, 0.7, materials.timber, -2.25, 12.15, 4.6 + oz))
+    group.add(box(0.1, 1.45, 0.48, materials.glass, -2.35, 12.15, 4.6 + oz))
+  }
+  const spire = new THREE.Mesh(new THREE.ConeGeometry(2.55, 8.2, 4), materials.roof)
+  spire.position.set(0, 18.2, 4.6)
   spire.rotation.y = Math.PI / 4
   spire.castShadow = true
   group.add(spire)
-  group.add(box(0.08, 0.9, 0.08, materials.iron, 0, 12.4, -4.5))
-  // Portal with nested arches
-  group.add(box(2.4, 0.2, 0.25, materials.stonePlain, 0, 2.7, 5.55))
-  group.add(box(2.1, 0.18, 0.22, materials.timber, 0, 2.58, 5.58))
-  group.add(box(1.8, 0.25, 0.2, materials.timber, 0, 2.45, 5.6))
-  group.add(box(1.6, 2.5, 0.15, materials.wood, 0, 1.25, 5.62))
-  for (const dy of [0.6, 1.2, 1.8]) {
-    group.add(box(1.5, 0.04, 0.03, materials.iron, 0, dy, 5.72))
+  group.add(box(0.08, 1.3, 0.08, materials.iron, 0, 22.6, 4.6))
+  group.add(box(0.45, 0.08, 0.08, materials.iron, 0, 23.15, 4.6))
+
+  // Portal facing the square (+Z)
+  group.add(box(2.5, 0.28, 0.28, materials.stonePlain, 0, 3.35, 6.85))
+  group.add(box(2.15, 0.2, 0.22, materials.stoneDark, 0, 3.1, 6.95))
+  group.add(box(1.7, 3.15, 0.16, materials.wood, 0, 1.55, 7.02))
+  for (const dy of [0.7, 1.4, 2.1]) {
+    group.add(box(1.55, 0.05, 0.04, materials.iron, 0, dy, 7.12))
   }
-  group.add(box(0.08, 0.08, 0.05, materials.iron, 0.35, 1.25, 5.74))
-  // Lancet windows with mullions
-  for (const wx of [-2.1, 2.1]) {
-    group.add(box(1.25, 2.2, 0.12, materials.timber, wx, 3.3, 5.52))
-    group.add(box(1.0, 1.9, 0.08, materials.glass, wx, 3.3, 5.56))
-    group.add(box(0.04, 1.9, 0.04, materials.timber, wx, 3.3, 5.6))
-    group.add(box(1.0, 0.04, 0.04, materials.timber, wx, 3.3, 5.6))
-    group.add(box(1.0, 0.04, 0.04, materials.timber, wx, 3.7, 5.6))
-    group.add(box(1.0, 0.04, 0.04, materials.timber, wx, 2.9, 5.6))
+  group.add(box(0.1, 0.1, 0.05, materials.iron, 0.4, 1.5, 7.16))
+  // Lancet pair on the tower front
+  for (const wx of [-1.15, 1.15]) {
+    group.add(box(0.85, 2.4, 0.14, materials.timber, wx, 5.4, 6.85))
+    group.add(box(0.62, 2.05, 0.08, materials.glass, wx, 5.5, 6.95))
+    group.add(box(0.04, 2.05, 0.05, materials.timber, wx, 5.5, 7.0))
   }
-  // Side aisle windows
-  for (const z of [-2, 0, 2]) {
-    group.add(box(0.12, 1.6, 0.9, materials.timber, 3.3, 3.0, z))
-    group.add(box(0.08, 1.35, 0.7, materials.glass, 3.34, 3.0, z))
+  // Nave side lancets
+  for (const z of [-6.2, -3.2, -0.4]) {
+    group.add(box(0.14, 2.4, 0.7, materials.timber, 3.78, 3.6, z))
+    group.add(box(0.08, 2.05, 0.48, materials.glass, 3.86, 3.7, z))
+    group.add(box(0.14, 2.4, 0.7, materials.timber, -3.78, 3.6, z))
+    group.add(box(0.08, 2.05, 0.48, materials.glass, -3.86, 3.7, z))
   }
   return group
 }
@@ -620,14 +629,30 @@ function castle() {
     cone.castShadow = true
     group.add(cone)
   }
-  group.add(box(4.2, 8.5, 4.2, materials.stone, 0, 7.5, 0))
-  for (let i = -1.5; i <= 1.5; i += 1.5) {
-    group.add(box(0.9, 0.7, 0.5, materials.stoneDark, i, 12.0, 2.15))
+  group.add(box(4.4, 9.2, 4.4, materials.stone, 0, 8.2, 0))
+  for (let i = -1.6; i <= 1.6; i += 1.6) {
+    group.add(box(0.95, 0.85, 0.55, materials.stoneDark, i, 13.1, 2.25))
+    group.add(box(0.55, 0.55, 0.4, materials.stone, i, 13.55, 2.25))
   }
-  const keepRoof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 2.8, 4), materials.roof)
-  keepRoof.position.set(0, 12.8, 0)
+  const keepRoof = new THREE.Mesh(new THREE.ConeGeometry(3.5, 3.1, 4), materials.roof)
+  keepRoof.position.set(0, 14.2, 0)
   keepRoof.rotation.y = Math.PI / 4
+  keepRoof.castShadow = true
   group.add(keepRoof)
+  // Lower bailey wall so the castle reads as a hilltop circuit, not a single block.
+  group.add(box(16, 3.2, 0.7, materials.stone, 0, 1.6, 7.2))
+  group.add(box(16, 3.2, 0.7, materials.stone, 0, 1.6, -7.2))
+  group.add(box(0.7, 3.2, 12, materials.stone, 8.2, 1.6, 0))
+  group.add(box(0.7, 3.2, 12, materials.stone, -8.2, 1.6, 0))
+  for (const [bx, bz] of [
+    [-8, 7],
+    [8, 7],
+    [-8, -7],
+    [8, -7],
+  ] as const) {
+    group.add(cylinder(1.15, 1.25, 5.2, materials.stoneDark, bx, 2.6, bz, 8))
+    group.add(cylinder(1.35, 1.35, 0.35, materials.stone, bx, 5.2, bz, 8))
+  }
   // Gate
   group.add(box(2.8, 3.4, 0.4, materials.timber, 0, 1.7, 4.7))
   group.add(box(2.4, 2.9, 0.2, materials.wood, 0, 1.55, 4.85))
@@ -730,12 +755,11 @@ function bench(x: number, z: number, yaw = 0) {
   return g
 }
 
-function cobblePad(x: number, z: number, radius: number) {
-  const pad = new THREE.Mesh(new THREE.CircleGeometry(radius, 20), materials.cobble)
-  pad.rotation.x = -Math.PI / 2
-  pad.position.set(x, 0.02, z)
-  pad.receiveShadow = true
-  return pad
+/** Chimney pot in world space (matches the stack on halfTimberHouse). */
+function chimneyPoint(h: { w: number; h: number; d: number; x: number; z: number; yaw: number }) {
+  const local = new THREE.Vector3(h.w * 0.28, h.h + 1.85, -h.d * 0.12)
+  local.applyAxisAngle(new THREE.Vector3(0, 1, 0), h.yaw)
+  return local.add(new THREE.Vector3(h.x, 0, h.z))
 }
 
 function toWorld(x: number, z: number, yaw: number, lx: number, lz: number) {
@@ -782,43 +806,49 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
   scene.add(root)
   const collision = new CollisionWorld()
 
-  const ground = new THREE.Mesh(new THREE.CircleGeometry(85, 56), materials.grass)
+  const ground = new THREE.Mesh(new THREE.CircleGeometry(100, 64), materials.grass)
   ground.rotation.x = -Math.PI / 2
   ground.receiveShadow = true
   root.add(ground)
 
-  // Cobble plaza rings + street
-  const plaza = new THREE.Mesh(new THREE.CircleGeometry(11, 40), materials.cobble)
-  plaza.rotation.x = -Math.PI / 2
-  plaza.position.y = 0.03
-  plaza.receiveShadow = true
-  root.add(plaza)
-
-  const street = box(6.2, 0.05, 44, materials.cobble, 0, 0.028, -12)
-  street.receiveShadow = true
-  root.add(street)
-
-  // Soft berms beside street
-  for (const x of [-5.2, 5.2]) {
-    const berm = box(2.2, 0.08, 30, materials.grass, x, 0.04, -8)
-    berm.receiveShadow = true
-    root.add(berm)
+  // Cobbled street opening into a plaza, then a lane up to the church.
+  // One continuous stone surface so the square reads instead of a grass ring.
+  const cobblePads: [number, number, number, number][] = [
+    [18, 16, 0, 13.5],
+    [22, 24, 0, -1.5],
+    [9, 18, 0, -20],
+  ]
+  for (const [w, d, x, z] of cobblePads) {
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(w, 0.08, d), materials.cobble)
+    pad.position.set(x, 0.03, z)
+    pad.receiveShadow = true
+    root.add(pad)
   }
 
-  const hill = new THREE.Mesh(
-    new THREE.SphereGeometry(18, 28, 18, 0, Math.PI * 2, 0, Math.PI / 2),
-    materials.grass,
-  )
-  hill.position.set(0, -2, -55)
-  hill.scale.set(1.45, 0.58, 1.05)
-  hill.receiveShadow = true
-  root.add(hill)
+  // Rolling hills: lower wooded ridge on the left, castle motte on the right.
+  const mounds: [number, number, number, number, number, number][] = [
+    [-30, -7, -42, 18, 11, 16],
+    [24, -5, -50, 16, 15, 14],
+    [2, -9, -72, 42, 13, 18],
+    [-8, -6, -58, 14, 8, 10],
+  ]
+  for (const [x, y, z, rx, ry, rz] of mounds) {
+    const mound = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 28, 16, 0, Math.PI * 2, 0, Math.PI / 2),
+      materials.grass,
+    )
+    mound.scale.set(rx, ry, rz)
+    mound.position.set(x, y, z)
+    mound.receiveShadow = true
+    root.add(mound)
+  }
 
-  // Fountain
+  // Fountain — basin scaled so the cart can pass on the cobbles beside it.
   const fountainGroup = fountain()
   fountainGroup.position.set(0, 0, 0)
+  fountainGroup.scale.setScalar(0.9)
   root.add(fountainGroup)
-  collision.addCircle(0, 0, 2.75, 'fountain')
+  collision.addCircle(0, 0, 2.5, 'fountain')
 
   // Houses
   type HouseSpec = {
@@ -830,21 +860,29 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
     yaw: number
     label: string
   }
+  // Parallel rows along the street so perspective closes on the church.
+  // Doors face the cobbles. Fronts stay outside the cart's side passage (~|x| 6.8).
   const houses: HouseSpec[] = [
-    { w: 5.6, h: 4.4, d: 5.2, x: -8.5, z: 3.5, yaw: Math.PI * 0.08, label: 'bakery' },
-    { w: 5.6, h: 4.2, d: 5.2, x: 8.5, z: 3.2, yaw: -Math.PI * 0.08, label: 'smith' },
-    { w: 4.6, h: 3.9, d: 4.3, x: -9, z: -8, yaw: Math.PI / 2 + 0.1, label: 'houseA' },
-    { w: 4.3, h: 3.7, d: 4.1, x: 9.5, z: -7, yaw: -Math.PI / 2 - 0.05, label: 'houseB' },
-    { w: 4.9, h: 4.1, d: 4.6, x: -7, z: -16, yaw: 0.05, label: 'houseC' },
-    // Cottages off the plaza so every townsfolk, including the children, has a door.
-    { w: 4.2, h: 3.6, d: 4.0, x: -16.2, z: -1.2, yaw: Math.PI / 2, label: 'houseD' },
-    { w: 4.2, h: 3.6, d: 4.0, x: 16.2, z: -0.8, yaw: -Math.PI / 2, label: 'houseE' },
-    { w: 4.1, h: 3.5, d: 3.9, x: -15.2, z: -13.5, yaw: 0.4, label: 'houseF' },
-    { w: 4.1, h: 3.5, d: 3.9, x: 15.4, z: -14.2, yaw: -0.3, label: 'houseG' },
+    { w: 5.4, h: 5.05, d: 4.7, x: -9.25, z: 9.0, yaw: Math.PI / 2, label: 'bakery' },
+    { w: 4.8, h: 4.45, d: 4.5, x: -9.15, z: 2.0, yaw: Math.PI / 2, label: 'houseA' },
+    { w: 4.6, h: 4.2, d: 4.4, x: -9.5, z: -6.2, yaw: Math.PI / 2, label: 'houseD' },
+    { w: 5.2, h: 4.85, d: 4.7, x: 9.3, z: 8.2, yaw: -Math.PI / 2, label: 'smith' },
+    { w: 4.7, h: 4.35, d: 4.5, x: 9.25, z: 1.2, yaw: -Math.PI / 2, label: 'houseB' },
+    { w: 4.5, h: 4.15, d: 4.4, x: 9.55, z: -6.6, yaw: -Math.PI / 2, label: 'houseE' },
+    // North flank of the square — a gap on the axis leaves the steeple visible.
+    { w: 5.2, h: 4.55, d: 4.5, x: -7.2, z: -15.4, yaw: 0, label: 'houseC' },
+    { w: 5.0, h: 4.35, d: 4.4, x: 7.6, z: -15.6, yaw: 0, label: 'houseF' },
+    { w: 4.2, h: 3.85, d: 4.0, x: -16.4, z: 3.4, yaw: Math.PI / 2, label: 'houseG' },
+  ]
+  const decor: HouseSpec[] = [
+    { w: 4.6, h: 5.35, d: 4.3, x: -8.55, z: 14.7, yaw: Math.PI / 2, label: 'decorL' },
+    { w: 4.5, h: 5.05, d: 4.3, x: 8.65, z: 14.3, yaw: -Math.PI / 2, label: 'decorR' },
+    { w: 4.4, h: 4.05, d: 4.2, x: -12.6, z: -19.2, yaw: 0.12, label: 'decorChurchL' },
+    { w: 4.3, h: 3.9, d: 4.1, x: 13.4, z: -18.4, yaw: -0.18, label: 'decorChurchR' },
   ]
 
   const houseMeshes = new Map<string, THREE.Group>()
-  for (const h of houses) {
+  for (const h of [...houses, ...decor]) {
     const mesh = halfTimberHouse(h.w, h.h, h.d, { stoneBase: true })
     mesh.name = `house-${h.label}`
     mesh.userData.houseSpec = { w: h.w, h: h.h, d: h.d, label: h.label }
@@ -855,22 +893,22 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
     collision.addOrientedBox(h.x, h.z, h.w / 2 + 0.15, h.d / 2 + 0.15, h.yaw, h.label)
   }
 
+  // Bread sign on the bakery's street face; anvil on the smith's.
   const bakerySign = hangingSign('bread')
-  bakerySign.position.set(-5.9, 3.35, 5.85)
+  bakerySign.position.set(-6.85, 3.55, 10.35)
+  bakerySign.rotation.y = Math.PI / 2
   root.add(bakerySign)
 
   const smithSign = hangingSign('anvil')
-  smithSign.position.set(5.9, 3.15, 5.65)
-  smithSign.rotation.y = Math.PI
+  smithSign.position.set(6.9, 3.4, 9.55)
+  smithSign.rotation.y = -Math.PI / 2
   root.add(smithSign)
 
-  // Stalls spread onto the plaza wings so the street and fountain stay readable.
-  // Wing stalls sit outside the cart loop; produce stays on the cobble, off the centerline.
-  const plazaFocus = new THREE.Vector3(0, 0, 1.2)
-  const stallSpecs: { x: number; z: number; id: StallId }[] = [
-    { x: -10.0, z: 11.4, id: 'bakery' },
-    { x: 10.0, z: 11.2, id: 'blacksmith' },
-    { x: -3.6, z: 7.5, id: 'produce' },
+  // Stalls sit against the facades, off the centerline, so the square stays open.
+  const stallSpecs: { x: number; z: number; yaw: number; id: StallId }[] = [
+    { x: -6.15, z: 11.15, yaw: Math.PI / 2, id: 'bakery' },
+    { x: -6.15, z: 6.85, yaw: Math.PI / 2, id: 'produce' },
+    { x: 6.2, z: 10.05, yaw: -Math.PI / 2, id: 'blacksmith' },
   ]
   const stallAnchors: Record<StallId, THREE.Vector3> = {
     bakery: new THREE.Vector3(),
@@ -878,51 +916,53 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
     produce: new THREE.Vector3(),
   }
   for (const s of stallSpecs) {
-    const yaw = Math.atan2(plazaFocus.x - s.x, plazaFocus.z - s.z)
-    if (s.id !== 'produce') root.add(cobblePad(s.x, s.z, 2.6))
-    root.add(marketStall(s.x, s.z, yaw))
-    collision.addOrientedBox(s.x, s.z, 1.4, 0.85, yaw, `stall-${s.id}`)
-    stallAnchors[s.id].set(s.x + Math.sin(yaw) * 2.05, 0, s.z + Math.cos(yaw) * 2.05)
+    const stall = marketStall(s.x, s.z, s.yaw)
+    stall.scale.setScalar(0.82)
+    root.add(stall)
+    collision.addOrientedBox(s.x, s.z, 1.15, 0.7, s.yaw, `stall-${s.id}`)
+    stallAnchors[s.id].set(s.x + Math.sin(s.yaw) * 1.85, 0, s.z + Math.cos(s.yaw) * 1.85)
   }
 
   const churchGroup = church()
-  churchGroup.position.set(0, 0, -28)
+  churchGroup.position.set(0, 0, -27.5)
   root.add(churchGroup)
-  collision.addBox(0, -28, 3.6, 6.0, 'church')
-  collision.addBox(0, -32.5, 1.6, 1.6, 'church-tower')
+  // Nave (local z ≈ -3) and south tower (local z ≈ 4.6), in world space.
+  collision.addBox(0, -30.7, 4.0, 7.0, 'church')
+  collision.addBox(0, -22.9, 2.5, 2.5, 'church-tower')
 
   const castleGroup = castle()
-  castleGroup.position.set(2, 6.5, -58)
-  castleGroup.scale.setScalar(0.85)
+  castleGroup.position.set(20, 6.4, -46)
+  castleGroup.scale.setScalar(1.05)
   root.add(castleGroup)
-  // Approximate castle footprint on hill (scaled)
-  collision.addBox(2, -58, 6.5, 5.5, 'castle')
+  collision.addBox(20, -46, 10, 9, 'castle')
 
-  // Props
-  root.add(barrel(-4.2, 0.35, 4.5))
-  root.add(barrel(-3.5, 0.35, 4.9))
-  collision.addCircle(-4.2, 4.5, 0.45, 'barrel')
-  collision.addCircle(-3.5, 4.9, 0.45, 'barrel')
+  // Props tucked against facades so the cobbled square stays clear.
+  root.add(barrel(-5.55, 0.35, 12.35))
+  root.add(barrel(-5.15, 0.35, 12.55))
+  collision.addCircle(-5.55, 12.35, 0.45, 'barrel')
+  collision.addCircle(-5.15, 12.55, 0.45, 'barrel')
 
-  const heavyBarrel = barrel(3.8, 0.35, 2.2)
+  const heavyBarrel = barrel(6.25, 0.35, 6.35)
   heavyBarrel.name = 'heavyBarrel'
   root.add(heavyBarrel)
-  collision.addCircle(3.8, 2.2, 0.5, 'heavyBarrel')
+  collision.addCircle(6.25, 6.35, 0.5, 'heavyBarrel')
 
-  root.add(laundry(-11.5, -2))
-  root.add(crateStack(-6.8, 5.2))
-  root.add(crateStack(6.5, 4.8))
-  root.add(crateStack(-4.8, -2.5))
+  root.add(laundry(12.4, 6.5))
+  root.add(crateStack(-5.7, 12.7))
+  root.add(crateStack(5.85, 11.4))
   // Baskets by doorsteps
-  root.add(cylinder(0.25, 0.2, 0.3, materials.woodPlain, -5.8, 0.2, 5.2, 8))
-  root.add(cylinder(0.22, 0.18, 0.28, materials.wood, 5.9, 0.18, 5.0, 8))
+  root.add(cylinder(0.25, 0.2, 0.3, materials.woodPlain, -5.7, 0.2, 9.15, 8))
+  root.add(cylinder(0.22, 0.18, 0.28, materials.wood, 5.85, 0.18, 8.35, 8))
   const trees: [number, number, number][] = [
-    [-16, 8, 1.15],
-    [15, 10, 0.95],
-    [-14, -20, 1.25],
-    [12, -22, 1.05],
-    [-20, -40, 1.45],
-    [18, -45, 1.35],
+    [-18, 6, 1.2],
+    [16, 4, 1.05],
+    [-16, -22, 1.3],
+    [12, -24, 1.1],
+    [-24, -38, 1.55],
+    [-12, -48, 1.35],
+    [8, -58, 1.4],
+    [30, -42, 1.25],
+    [16, -36, 1.15],
   ]
   for (const [tx, tz, sc] of trees) {
     root.add(tree(tx, tz, sc))
@@ -974,45 +1014,54 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
     depthWrite: false,
   })
   const smokePuffs: THREE.Mesh[] = []
-  for (let i = 0; i < 5; i++) {
-    const puff = new THREE.Mesh(
-      new THREE.SphereGeometry(0.32 + i * 0.07, 8, 6),
-      smokeMat.clone(),
-    )
-    puff.position.set(9.0, 5.4 + i * 0.55, 2.2)
-    root.add(puff)
-    smokePuffs.push(puff)
-  }
-
-  // Ambient fill props near plaza edge
-  for (const [x, z] of [
-    [-6.5, -1.5],
-    [6.8, -1.2],
-  ] as const) {
-    root.add(barrel(x, 0.35, z))
-    collision.addCircle(x, z, 0.42, 'barrel')
-  }
+  const chimneys = [
+    chimneyPoint(houses.find((h) => h.label === 'bakery')!),
+    chimneyPoint(houses.find((h) => h.label === 'smith')!),
+  ]
+  chimneys.forEach((origin, stack) => {
+    for (let i = 0; i < 4; i++) {
+      const puff = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28 + i * 0.07, 8, 6),
+        smokeMat.clone(),
+      )
+      puff.position.copy(origin)
+      puff.userData.base = origin.clone()
+      puff.userData.phase = stack * 1.3 + i * 0.55
+      root.add(puff)
+      smokePuffs.push(puff)
+    }
+  })
 
   const anchors: TownAnchors = {
-    fountain: new THREE.Vector3(0, 0, 3.5),
-    bakery: new THREE.Vector3(-6.2, 0, 5.8),
-    blacksmith: new THREE.Vector3(6.2, 0, 5.5),
+    fountain: new THREE.Vector3(0.35, 0, 3.35),
+    bakery: new THREE.Vector3(-5.4, 0, 9.0),
+    blacksmith: new THREE.Vector3(5.5, 0, 8.2),
     stalls: stallAnchors,
-    church: new THREE.Vector3(0, 0, -21),
-    castle: new THREE.Vector3(2, 6.5, -58),
+    church: new THREE.Vector3(0, 0, -19.6),
+    castle: new THREE.Vector3(20, 6.4, -46),
     cartPath,
-    barrel: new THREE.Vector3(3.8, 0, 3.4),
-    chickenArea: new THREE.Vector3(3.8, 0, 9.2),
+    barrel: new THREE.Vector3(6.25, 0, 7.1),
+    chickenArea: new THREE.Vector3(3.4, 0, 13.2),
     restSpots: [
-      new THREE.Vector3(-3.2, 0, -3.2),
-      new THREE.Vector3(3.6, 0, -2.8),
-      new THREE.Vector3(-1.6, 0, 4.2),
+      new THREE.Vector3(-2.6, 0, -4.4),
+      new THREE.Vector3(2.5, 0, -4.8),
+      new THREE.Vector3(-2.2, 0, 4.6),
     ],
-    plaza: new THREE.Vector3(0, 0, 3),
+    plaza: new THREE.Vector3(0, 0, 4.4),
   }
 
-  // Ensure rest / stall anchors are free
-  for (const spot of [...anchors.restSpots, ...Object.values(anchors.stalls), anchors.plaza]) {
+  // Keep work spots, the fountain rim, and the flock on open cobbles.
+  for (const spot of [
+    ...anchors.restSpots,
+    ...Object.values(anchors.stalls),
+    anchors.plaza,
+    anchors.fountain,
+    anchors.bakery,
+    anchors.blacksmith,
+    anchors.chickenArea,
+    anchors.barrel,
+    anchors.church,
+  ]) {
     if (collision.isBlocked(spot.x, spot.z, 0.4)) {
       const free = collision.resolve(spot.x, spot.z, 0.45)
       spot.x = free.x
@@ -1058,6 +1107,11 @@ export function buildTown(scene: THREE.Scene): BuiltTown {
       },
     }
   })
+
+  const bakeryHome = homes.find((h) => h.id === 'bakery')
+  const smithHome = homes.find((h) => h.id === 'smith')
+  if (bakeryHome) anchors.bakery.copy(bakeryHome.door)
+  if (smithHome) anchors.blacksmith.copy(smithHome.door)
 
   return {
     root,

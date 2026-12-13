@@ -6,22 +6,29 @@ export const CART_HALF_W = 2.2
 export const CART_HALF_D = 1.0
 /**
  * Clearance radius for cart center vs solids.
- * Fountain is r≈2.75 → keep centers ≥ ~5.5 from plaza origin.
- * Path stays inside |x|≈7.5. Wing stalls sit further out (x≈±10).
+ * Fountain collider is r≈2.5 → keep centers ≥ ~4.4 from the plaza origin.
+ * The loop rides the open cobbles: centerline on the south street, then
+ * beside the basin, never through the stalls tucked against the facades.
  */
 export const CART_RADIUS = 1.85
 
 /**
- * Street loop that stays clear of the fountain, stalls, and buildings.
+ * Street loop that stays clear of the fountain, facade stalls, and houses.
  */
 export function buildCartPath(): THREE.Vector3[] {
+  // East of the fountain first, so the rig does not sit in the camera at dawn.
+  // Corners return to the centerline before the south street — no diagonal through the stalls.
   return [
+    new THREE.Vector3(4.7, 0, -1.5),
+    new THREE.Vector3(4.7, 0, 2.8),
+    new THREE.Vector3(0, 0, 6.8),
     new THREE.Vector3(0, 0, 14),
-    new THREE.Vector3(7.5, 0, 8),
-    new THREE.Vector3(7.5, 0, -6),
-    new THREE.Vector3(0, 0, -16),
-    new THREE.Vector3(-7.5, 0, -6),
-    new THREE.Vector3(-7.5, 0, 8),
+    new THREE.Vector3(0, 0, 6.8),
+    new THREE.Vector3(-4.7, 0, 2.8),
+    new THREE.Vector3(-4.7, 0, -1.5),
+    new THREE.Vector3(-4.7, 0, -7.2),
+    new THREE.Vector3(0, 0, -10.6),
+    new THREE.Vector3(4.7, 0, -7.2),
   ]
 }
 
